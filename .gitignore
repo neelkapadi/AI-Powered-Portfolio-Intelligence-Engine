@@ -1,0 +1,16 @@
+# Python environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Downloaded market data is reproducible from scripts and never committed
+data/raw/
+data/cache/
+
+# Local secrets and editor state
+.env
+.vscode/
+.idea/
