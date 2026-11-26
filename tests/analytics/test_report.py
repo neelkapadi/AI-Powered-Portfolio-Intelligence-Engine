@@ -63,6 +63,7 @@ def test_full_report_combines_performance_and_hidden_risks() -> None:
     assert analytics.holding_concentration.holdings_count == 2
     assert analytics.fund_overlaps == []
     assert analytics.volatility_forecast is None
+    assert analytics.reallocation is None
 
 
 def test_report_includes_a_forecast_when_models_are_given() -> None:
@@ -101,6 +102,12 @@ def test_report_includes_a_forecast_when_models_are_given() -> None:
     assert (
         0 < forecast.portfolio_volatility <= max(forecast.holding_volatility.values())
     )
+    # Two holdings capped at 50% each leave the constrained methods no choice.
+    reallocation = analytics.reallocation
+    assert reallocation is not None
+    assert reallocation.holding_cap == pytest.approx(0.5)
+    by_method = {a.method: a.weights for a in reallocation.allocations}
+    assert by_method["Minimum variance"] == pytest.approx({"ABC": 0.5, "120716": 0.5})
 
 
 def test_short_history_gives_no_tail_risk_but_still_stress_tests() -> None:
