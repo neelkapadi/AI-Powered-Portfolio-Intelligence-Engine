@@ -226,6 +226,21 @@ def load_reference_corporate_actions(paths: DataPaths) -> list[CorporateAction]:
     return load_corporate_actions(csv_paths)
 
 
+def latest_fund_holdings_path(paths: DataPaths) -> Path:
+    """The most recent ``fund_holdings_<YYYY-MM>.csv`` under ``reference/``.
+
+    Raises:
+        MissingSourceFileError: No fund holdings file has been built.
+    """
+    candidates = sorted(paths.reference_dir.glob("fund_holdings_*.csv"))
+    if not candidates:
+        raise MissingSourceFileError(
+            f"No fund_holdings_*.csv in {paths.reference_dir}; "
+            "run scripts/build_fund_holdings.py"
+        )
+    return candidates[-1]
+
+
 def load_nav_history(paths: DataPaths, scheme_code: str) -> NavHistory:
     """Read the downloaded NAV history of one scheme."""
     nav_path = paths.nav_path(scheme_code)

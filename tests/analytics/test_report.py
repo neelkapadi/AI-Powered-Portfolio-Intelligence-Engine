@@ -1,0 +1,59 @@
+from fractions import Fraction
+
+import pandas as pd
+import pytest
+
+from portfolio_intel.analytics.look_through import OTHER_ASSETS, OTHER_ASSETS_NAME
+from portfolio_intel.analytics.portfolio_analysis import build_market_data
+from portfolio_intel.analytics.report import analyze_portfolio
+from portfolio_intel.market_data.corporate_actions import ActionKind, CorporateAction
+from tests.analytics.test_portfolio_analysis import (
+    AS_OF,
+    BONUS_DAY,
+    make_lots,
+    make_tables,
+)
+
+ABC_ISIN = "INE000A01011"
+
+
+def test_full_report_combines_performance_and_hidden_risks() -> None:
+    price_table, index_table, fund = make_tables()
+    # The fund holds 60% in ABC (also held directly) and 40% in cash.
+    fund_holdings = pd.DataFrame(
+        {"scheme_code": ["120716"], "isin": [ABC_ISIN], "weight": [0.60]}
+    )
+    lots = make_lots()
+    market_data = build_market_data(
+        lots,
+        price_table=price_table,
+        index_table=index_table,
+        corporate_actions=[
+            CorporateAction("ABC", BONUS_DAY, ActionKind.BONUS, Fraction(1, 2))
+        ],
+        nav_histories={"120716": fund},
+        as_of=AS_OF,
+    )
+
+    analytics = analyze_portfolio(
+        lots,
+        market_data,
+        fund_holdings=fund_holdings,
+        isin_symbols={ABC_ISIN: "ABC"},
+        industries={"ABC": "Information Technology"},
+        as_of=AS_OF,
+    )
+
+    weights = analytics.performance.weights
+    abc = next(e for e in analytics.look_through if e.symbol == "ABC")
+    assert abc.direct_weight == pytest.approx(weights["ABC"])
+    assert abc.via_funds_weight == pytest.approx(0.60 * weights["120716"])
+    assert analytics.sector_weights[OTHER_ASSETS_NAME] == pytest.approx(
+        0.40 * weights["120716"]
+    )
+    assert {e.symbol for e in analytics.look_through} == {"ABC", OTHER_ASSETS}
+    # Stock and fund both track the same index, so they are one bet.
+    assert [set(group) for group in analytics.independent_bets] == [{"ABC", "120716"}]
+    assert sum(analytics.risk_contributions.values()) == pytest.approx(1.0)
+    assert analytics.holding_concentration.holdings_count == 2
+    assert analytics.fund_overlaps == []

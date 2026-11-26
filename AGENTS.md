@@ -282,6 +282,7 @@ Section 7 prefers timezone-aware instants. Daily market data (closing prices, NA
 - Sample portfolios are synthetic. Real client holdings MUST NOT be committed.
 - Downloaded market data is cached locally under `data/` and never committed; it must be reproducible from the loader code.
 - Files that code cannot fetch (for example NSE corporate actions exports, which NSE only serves to browsers) are saved under `data/reference/` and committed, with download steps in `data/reference/README.md`.
+- When such files are large (for example fund houses' monthly portfolio workbooks), commit only the extracted reference CSV and the script that builds it; keep the raw files local and record each file's source in `data/reference/README.md`.
 - User-facing output is analytics and education, not investment advice. Any recommendation-like output MUST carry a disclaimer.
 
 

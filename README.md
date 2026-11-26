@@ -16,8 +16,8 @@ Work is delivered in parts, one pull request per part.
 | 0 | Project setup and engineering standards | Done |
 | 1 | Data layer from official NSE and AMFI sources | Done |
 | 2 | Exploratory data analysis ([notebook](notebooks/01_eda.ipynb)) | Done |
-| 3a | Valuation, performance, benchmarks and risk | In review |
-| 3b | Concentration, fund look-through and risk contribution | Planned |
+| 3a | Valuation, performance, benchmarks and risk | Done |
+| 3b | Concentration, fund look-through and risk contribution ([notebook](notebooks/02_portfolio_analytics.ipynb)) | In review |
 | 4 | Volatility forecasting | Planned |
 | 5 | Hidden risk and simulation | Planned |
 | 6 | Portfolio optimization | Planned |
@@ -34,6 +34,7 @@ Work is delivered in parts, one pull request per part.
 | Industry of each stock | NSE Nifty 500 constituent list | Current snapshot |
 | Splits and bonus issues | NSE corporate actions export | Downloaded by hand; see [data/reference/README.md](data/reference/README.md) |
 | Mutual fund NAVs | AMFI data via mfapi.in | A live test checks the mirror against AMFI's official file |
+| Mutual fund holdings | Each fund house's monthly portfolio disclosure | October 2026; see [data/reference/README.md](data/reference/README.md) |
 
 Raw files are kept exactly as published under `data/raw/` and rebuilt into
 Parquet tables under `data/cache/`. Neither is committed.
@@ -108,6 +109,16 @@ For each portfolio this prints:
 - **Benchmarks:** beta, alpha, R-squared, tracking error and up/down capture
   against the Nifty 50 and Nifty 500. The primary benchmark is the one with the
   higher R-squared.
+- **Hidden risks:** concentration (HHI and effective number of holdings),
+  **fund look-through** (true exposure to each company, directly and through
+  funds, from the funds' October 2026 disclosures), fund-to-fund overlap,
+  look-through sector weights, **independent bets** (holdings that move
+  together), and each holding's **share of risk** versus its share of money.
+
+[notebooks/02_portfolio_analytics.ipynb](notebooks/02_portfolio_analytics.ipynb)
+compares all five sample portfolios. For example, overlapping_funds has 7
+holdings but only 2 independent bets, and ICICI Bank is 27% of it after
+looking through the funds.
 
 ## Known data limitations
 

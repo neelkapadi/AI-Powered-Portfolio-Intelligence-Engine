@@ -43,3 +43,33 @@ def cluster_order(correlation: pd.DataFrame) -> list[str]:
     leaf_order = hierarchy.leaves_list(tree)  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType, reportUnknownArgumentType]
     positions = cast(list[int], leaf_order.tolist())  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
     return [str(correlation.columns[position]) for position in positions]
+
+
+def correlation_clusters(
+    correlation: pd.DataFrame, *, minimum_correlation: float
+) -> list[list[str]]:
+    """Group columns whose returns move together into independent bets.
+
+    Average-linkage clustering is cut where the average correlation between two
+    groups falls below ``minimum_correlation``. Groups are returned largest
+    first, members in input order.
+    """
+    if correlation.shape[0] < 2:
+        return [[str(column) for column in correlation.columns]]
+    distance = correlation_distance(correlation).to_numpy(copy=True)
+    np.fill_diagonal(distance, 0.0)
+    tree = hierarchy.linkage(  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType]
+        squareform(distance, checks=False), method="average"
+    )
+    cut_distance = float(np.sqrt((1 - minimum_correlation) / 2))
+    labels = hierarchy.fcluster(  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType]
+        tree,  # pyright: ignore[reportUnknownArgumentType]
+        t=cut_distance,
+        criterion="distance",
+    )
+    label_list = cast(list[int], labels.tolist())  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+
+    groups: dict[int, list[str]] = {}
+    for column, label in zip(correlation.columns, label_list, strict=True):
+        groups.setdefault(label, []).append(str(column))
+    return sorted(groups.values(), key=len, reverse=True)

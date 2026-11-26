@@ -1,7 +1,9 @@
 """Command-line entry point: ``python -m portfolio_intel.analytics PORTFOLIO.csv``.
 
-Prints valuation, returns, risk and benchmark comparison for one portfolio.
-Needs the market data built by ``python -m portfolio_intel.market_data``.
+Prints valuation, returns, risk, benchmark comparison, concentration, fund
+look-through, independent bets and risk contribution for each portfolio. Needs
+the market data built by ``python -m portfolio_intel.market_data`` and the fund
+holdings file in ``data/reference/``.
 """
 
 import argparse
@@ -11,15 +13,19 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
+from portfolio_intel.analytics.look_through import OTHER_ASSETS, OTHER_ASSETS_NAME
 from portfolio_intel.analytics.portfolio_analysis import (
     PortfolioPerformance,
-    analyze_performance,
     build_market_data,
 )
+from portfolio_intel.analytics.report import PortfolioAnalytics, analyze_portfolio
 from portfolio_intel.analytics.risk import DEFAULT_RISK_FREE_RATE
+from portfolio_intel.market_data.fund_holdings import isin_to_symbol, load_fund_holdings
 from portfolio_intel.market_data.pipeline import (
     DataPaths,
+    latest_fund_holdings_path,
     load_nav_history,
+    load_nifty_500_list,
     load_reference_corporate_actions,
     read_cached_table,
 )
@@ -28,8 +34,8 @@ from portfolio_intel.portfolio import AssetType, load_portfolio
 DISCLAIMER = "Analytics for education and decision support, not investment advice."
 
 
-def format_report(name: str, performance: PortfolioPerformance) -> str:
-    """Plain-text summary of one portfolio's analytics."""
+def format_performance(name: str, performance: PortfolioPerformance) -> list[str]:
+    """Report lines for valuation, returns, risk and benchmarks."""
     risk = performance.risk
     if risk.max_drawdown_peak is None:
         drawdown_detail = "never below a previous peak"
@@ -81,6 +87,63 @@ def format_report(name: str, performance: PortfolioPerformance) -> str:
             f"    {holding.identifier:<12} {weight:6.1%}  Rs {holding.market_value_inr:>14,.2f}"
             f"  (price {holding.price.price_inr} on {holding.price.trade_date})"
         )
+    return lines
+
+
+def format_hidden_risks(analytics: PortfolioAnalytics) -> list[str]:
+    """Report lines for concentration, look-through, bets and risk contribution."""
+    holding = analytics.holding_concentration
+    stock = analytics.stock_concentration
+    lines = [
+        "",
+        f"  Concentration      {holding.holdings_count} holdings behave like "
+        f"{holding.effective_holdings:.1f} equal ones; top 5 = {holding.top_5_weight:.1%}",
+        f"  After look-through {stock.holdings_count} lines behave like "
+        f"{stock.effective_holdings:.1f} equal ones; top 5 = {stock.top_5_weight:.1%}",
+        f"  Independent bets   {len(analytics.independent_bets)} groups of holdings "
+        "that move together:",
+    ]
+    for group in analytics.independent_bets:
+        lines.append(f"    - {', '.join(group)}")
+
+    lines.append("  Largest true exposures (direct + through funds):")
+    for exposure in analytics.look_through[:6]:
+        label = (
+            OTHER_ASSETS_NAME if exposure.symbol == OTHER_ASSETS else exposure.symbol
+        )
+        lines.append(
+            f"    {label:<32} {exposure.total_weight:6.1%}  "
+            f"(direct {exposure.direct_weight:5.1%}, "
+            f"via funds {exposure.via_funds_weight:5.1%})"
+        )
+
+    lines.append("  Sector weights (look-through):")
+    for sector, weight in list(analytics.sector_weights.items())[:5]:
+        lines.append(f"    {sector:<40} {weight:6.1%}")
+
+    lines.append("  Share of risk versus share of money:")
+    ranked = sorted(
+        analytics.risk_contributions.items(), key=lambda item: item[1], reverse=True
+    )
+    for identifier, risk_share in ranked[:5]:
+        money_share = analytics.performance.weights[identifier]
+        lines.append(
+            f"    {identifier:<12} risk {risk_share:6.1%}  money {money_share:6.1%}"
+        )
+
+    if analytics.fund_overlaps:
+        lines.append("  Fund overlap (share of assets held in common):")
+        for pair in analytics.fund_overlaps[:3]:
+            lines.append(
+                f"    {pair.first_fund} and {pair.second_fund}: {pair.overlap:.1%}"
+            )
+    return lines
+
+
+def format_report(name: str, analytics: PortfolioAnalytics) -> str:
+    """Plain-text summary of one portfolio's analytics."""
+    lines = format_performance(name, analytics.performance)
+    lines.extend(format_hidden_risks(analytics))
     lines.extend(["", DISCLAIMER])
     return "\n".join(lines)
 
@@ -103,6 +166,10 @@ def main(argv: Sequence[str]) -> int:
     price_table = read_cached_table(paths.equity_prices_path)
     index_table = read_cached_table(paths.index_closes_path)
     corporate_actions = load_reference_corporate_actions(paths)
+    fund_holdings = load_fund_holdings(latest_fund_holdings_path(paths))
+    isin_symbols = isin_to_symbol(price_table)
+    nifty_500 = load_nifty_500_list(paths)
+    industries = dict(zip(nifty_500["symbol"], nifty_500["industry"], strict=True))
 
     for portfolio_path in arguments.portfolios:
         lots = load_portfolio(portfolio_path, as_of=arguments.as_of)
@@ -119,13 +186,16 @@ def main(argv: Sequence[str]) -> int:
             nav_histories=nav_histories,
             as_of=arguments.as_of,
         )
-        performance = analyze_performance(
+        analytics = analyze_portfolio(
             lots,
             market_data,
+            fund_holdings=fund_holdings,
+            isin_symbols=isin_symbols,
+            industries=industries,
             as_of=arguments.as_of,
             risk_free_rate=arguments.risk_free_rate,
         )
-        print(format_report(portfolio_path.stem, performance))
+        print(format_report(portfolio_path.stem, analytics))
         print()
     return 0
 
