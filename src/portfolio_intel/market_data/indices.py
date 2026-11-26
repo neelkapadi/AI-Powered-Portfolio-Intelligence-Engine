@@ -98,3 +98,22 @@ def parse_index_closes(csv_bytes: bytes, *, trade_date: date) -> pd.DataFrame:
         closes[column] = pd.to_numeric(text.where(~is_absent, None))
 
     return closes.reset_index(drop=True)
+
+
+class MissingIndexError(LookupError):
+    """Requested indices do not appear in the index table."""
+
+
+def select_index_closes(index_table: pd.DataFrame, names: list[str]) -> pd.DataFrame:
+    """Closing levels with one column per index name and one row per trading day.
+
+    Raises:
+        MissingIndexError: Some names never appear in the table.
+    """
+    missing_names = sorted(set(names) - set(index_table["index_name"]))
+    if missing_names:
+        raise MissingIndexError(f"No index closes for: {missing_names}")
+
+    selected = index_table[index_table["index_name"].isin(names)]
+    closes = selected.pivot(index="trade_date", columns="index_name", values="close")
+    return closes.sort_index()[names]

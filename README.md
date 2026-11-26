@@ -14,8 +14,8 @@ Work is delivered in parts, one pull request per part.
 | Part | Scope | Status |
 | ---- | ----- | ------ |
 | 0 | Project setup and engineering standards | Done |
-| 1 | Data layer from official NSE and AMFI sources | In review |
-| 2 | Exploratory data analysis | Planned |
+| 1 | Data layer from official NSE and AMFI sources | Done |
+| 2 | Exploratory data analysis ([notebook](notebooks/01_eda.ipynb)) | In review |
 | 3 | Analytics engine | Planned |
 | 4 | Volatility forecasting | Planned |
 | 5 | Hidden risk and simulation | Planned |
@@ -67,6 +67,27 @@ uv run python -m portfolio_intel.market_data check      # validate sample portfo
 The first download fetches about 4,000 daily files at a polite pace and takes
 roughly an hour. It can be interrupted and restarted; cached files are skipped.
 `check` needs the corporate actions export in `data/reference/`.
+
+## Exploratory data analysis
+
+[notebooks/01_eda.ipynb](notebooks/01_eda.ipynb) is committed with its outputs,
+so it can be read on GitHub without running it. Key findings:
+
+- Returns have fat tails and negative skew (excess kurtosis 21.4), so later risk
+  measures use historical simulation and CVaR rather than a normal model.
+- Prices are non-stationary and returns stationary (ADF and KPSS agree), so all
+  models use returns.
+- Volatility clusters (ARCH-LM p < 0.001) and India VIX predicts next month's
+  volatility, so Part 4 forecasts volatility rather than price.
+- Average stock correlation rises from about 0.2 in calm years to 0.58 in the
+  COVID crash, so diversification is measured by clusters and stress-tested.
+
+To re-run it after building the data:
+
+```bash
+uv sync --group notebook
+uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
+```
 
 ## Known data limitations
 

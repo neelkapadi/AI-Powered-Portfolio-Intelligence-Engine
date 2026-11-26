@@ -14,6 +14,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import cast
 
+import pandas as pd
+
 from portfolio_intel.money import parse_decimal
 
 NAV_HISTORY_URL = "https://api.mfapi.in/mf/{scheme_code}"
@@ -98,4 +100,17 @@ def parse_nav_history(json_bytes: bytes, *, scheme_code: str) -> NavHistory:
         scheme_code=scheme_code,
         scheme_name=str(meta.get("scheme_name", "")).strip(),
         navs=dict(sorted(navs.items())),
+    )
+
+
+def to_nav_series(history: NavHistory) -> pd.Series:
+    """NAVs as float64 indexed by date, for statistics.
+
+    This is the single boundary where exact Decimal NAVs become float64.
+    """
+    return pd.Series(
+        [float(nav) for nav in history.navs.values()],
+        index=list(history.navs),
+        name=history.scheme_code,
+        dtype="float64",
     )
