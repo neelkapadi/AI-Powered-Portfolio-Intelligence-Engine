@@ -30,6 +30,7 @@ from portfolio_intel.market_data.http_fetch import (
 )
 from portfolio_intel.market_data.indices import (
     index_close_raw_path,
+    index_close_trade_date,
     index_close_url,
     parse_index_closes,
 )
@@ -170,7 +171,12 @@ def build_tables(paths: DataPaths) -> None:
         ignore_index=True,
     )
     index_closes = pd.concat(
-        [parse_index_closes(path.read_bytes()) for path in index_files],
+        [
+            parse_index_closes(
+                path.read_bytes(), trade_date=index_close_trade_date(path)
+            )
+            for path in index_files
+        ],
         ignore_index=True,
     )
 

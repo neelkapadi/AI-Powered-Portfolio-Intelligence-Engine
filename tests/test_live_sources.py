@@ -54,7 +54,7 @@ def test_bhavcopy_in_both_formats_contains_reliance(
 def test_index_file_contains_benchmarks(session: requests.Session) -> None:
     body = download(session, index_close_url(date(2026, 11, 20)))
 
-    closes = parse_index_closes(body)
+    closes = parse_index_closes(body, trade_date=date(2026, 11, 20))
 
     assert {"Nifty 50", "Nifty 500"} <= set(closes["index_name"])
 
