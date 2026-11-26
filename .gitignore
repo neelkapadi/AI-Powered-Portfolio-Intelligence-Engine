@@ -9,6 +9,8 @@ __pycache__/
 # Downloaded market data is reproducible from scripts and never committed
 data/raw/
 data/cache/
+# Fund house disclosure files are large; only the extracted CSV is committed
+data/reference/fund_holdings_*/
 
 # Local secrets and editor state
 .env

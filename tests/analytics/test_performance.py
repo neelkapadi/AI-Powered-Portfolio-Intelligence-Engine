@@ -101,3 +101,10 @@ def test_investor_cash_flows_are_purchases_out_and_value_in() -> None:
     flows = investor_cash_flows(lots, current_value_inr=Decimal("1200"), as_of=DAY_3)
 
     assert flows == [(DAY_1, -1005.0), (DAY_3, 1200.0)]
+
+
+def test_growth_index_rejects_a_start_after_the_first_return() -> None:
+    returns = pd.Series([0.10, -0.10], index=[DAY_2, DAY_3])
+
+    with pytest.raises(ValueError, match="must precede"):
+        growth_index(returns, start=DAY_3)

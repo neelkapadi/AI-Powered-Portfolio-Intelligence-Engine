@@ -87,7 +87,15 @@ def growth_index(daily_returns: pd.Series, *, start: date) -> pd.Series:
     """Value of one rupee invested on ``start``, compounded through the returns.
 
     The index is exactly 1.0 on ``start``, so growth rates cover the full period.
+
+    Raises:
+        ValueError: ``start`` is not before the first return, which would
+            silently mis-scale the index.
     """
+    if len(daily_returns) and start >= daily_returns.index[0]:
+        raise ValueError(
+            f"Start {start} must precede the first return on {daily_returns.index[0]}"
+        )
     compounded = (1 + daily_returns).cumprod()
     starting_point = pd.Series([1.0], index=[start])
     return pd.concat([starting_point, compounded])

@@ -5,6 +5,7 @@ import pytest
 from portfolio_intel.analysis.correlation import (
     average_pairwise_correlation,
     cluster_order,
+    correlation_clusters,
 )
 
 
@@ -39,3 +40,27 @@ def test_cluster_order_places_co_moving_stocks_together() -> None:
     order = cluster_order(returns.corr())
 
     assert abs(order.index("BANK_A") - order.index("BANK_B")) == 1
+
+
+def test_clusters_group_co_moving_holdings_into_one_bet() -> None:
+    rng = np.random.default_rng(8)
+    market = rng.normal(0, 0.01, 500)
+    returns = pd.DataFrame(
+        {
+            "FUND_A": market + rng.normal(0, 0.001, 500),
+            "FUND_B": market + rng.normal(0, 0.001, 500),
+            "PHARMA": rng.normal(0, 0.01, 500),
+        }
+    )
+
+    groups = correlation_clusters(returns.corr(), minimum_correlation=0.6)
+
+    assert groups == [["FUND_A", "FUND_B"], ["PHARMA"]]
+
+
+def test_single_holding_is_one_bet() -> None:
+    returns = pd.DataFrame({"ONLY": [0.01, -0.02, 0.03]})
+
+    groups = correlation_clusters(returns.corr(), minimum_correlation=0.6)
+
+    assert groups == [["ONLY"]]
