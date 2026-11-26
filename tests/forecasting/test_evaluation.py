@@ -7,6 +7,7 @@ import pytest
 
 from portfolio_intel.forecasting.dataset import TARGET_COLUMN
 from portfolio_intel.forecasting.evaluation import (
+    combine_predictions,
     mincer_zarnowitz,
     qlike_loss,
     score_by_model,
@@ -102,3 +103,28 @@ def test_walk_forward_never_trains_on_or_after_the_embargo() -> None:
     scores = score_by_model(predictions)
     assert scores[0].model == "Recorder"
     assert scores[0].observations == len(predictions)
+
+
+def test_combination_averages_the_members_forecasts() -> None:
+    day = date(2024, 1, 2)
+    predictions = pd.DataFrame(
+        {
+            "trade_date": [day, day, day],
+            "symbol": ["ABC", "ABC", "ABC"],
+            "model": ["A", "B", "C"],
+            "forecast": [0.2, 0.4, 0.9],
+            "realized": [0.3, 0.3, 0.3],
+        }
+    )
+
+    combined = combine_predictions(predictions, ["A", "B"], name="A + B")
+
+    assert combined.to_dict("records") == [
+        {
+            "trade_date": day,
+            "symbol": "ABC",
+            "model": "A + B",
+            "forecast": pytest.approx(0.3),
+            "realized": 0.3,
+        }
+    ]

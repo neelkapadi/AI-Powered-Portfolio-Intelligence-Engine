@@ -49,10 +49,10 @@ class ForecastScore:
     mz_r_squared: float
 
 
-def qlike_loss(
+def qlike_losses(
     forecast_volatility: NDArray[np.float64], realized_volatility: NDArray[np.float64]
-) -> float:
-    """Mean QLIKE loss on variances: ratio - ln(ratio) - 1, with ratio = realized / forecast.
+) -> NDArray[np.float64]:
+    """QLIKE loss per forecast on variances: ratio - ln(ratio) - 1, ratio = realized / forecast.
 
     Raises:
         ValueError: A forecast is zero or negative.
@@ -60,7 +60,14 @@ def qlike_loss(
     if (forecast_volatility <= 0).any():
         raise ValueError("Forecast volatilities must be positive")
     ratio = realized_volatility**2 / forecast_volatility**2
-    return float(np.mean(ratio - np.log(ratio) - 1))
+    return np.asarray(ratio - np.log(ratio) - 1, dtype=np.float64)
+
+
+def qlike_loss(
+    forecast_volatility: NDArray[np.float64], realized_volatility: NDArray[np.float64]
+) -> float:
+    """Mean QLIKE loss; 0 is perfect, and under-forecasting costs more than over-forecasting."""
+    return float(np.mean(qlike_losses(forecast_volatility, realized_volatility)))
 
 
 def mincer_zarnowitz(
@@ -169,3 +176,27 @@ def score_by_model(predictions: pd.DataFrame) -> list[ForecastScore]:
         for model, rows in predictions.groupby("model")
     ]
     return sorted(scores, key=lambda score: score.qlike)
+
+
+def combine_predictions(
+    predictions: pd.DataFrame, members: Sequence[str], *, name: str
+) -> pd.DataFrame:
+    """Equal-weight average of several models' out-of-sample forecasts.
+
+    Averaging forecasts already made out of sample is equivalent to refitting
+    the members together, without fitting any model twice. Only rows every
+    member forecast are combined.
+    """
+    selected = predictions[predictions["model"].isin(members)]
+    pivoted = selected.pivot_table(
+        index=["trade_date", "symbol"], columns="model", values="forecast"
+    ).dropna()
+    realized = selected.groupby(["trade_date", "symbol"])["realized"].first()
+    combined = pd.DataFrame(
+        {
+            "model": name,
+            "forecast": pivoted.mean(axis=1),
+            "realized": realized.reindex(pivoted.index),
+        }
+    ).reset_index()
+    return combined[["trade_date", "symbol", "model", "forecast", "realized"]]

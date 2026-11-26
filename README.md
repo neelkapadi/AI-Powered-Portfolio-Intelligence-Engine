@@ -18,8 +18,9 @@ Work is delivered in parts, one pull request per part.
 | 2 | Exploratory data analysis ([notebook](notebooks/01_eda.ipynb)) | Done |
 | 3a | Valuation, performance, benchmarks and risk | Done |
 | 3b | Concentration, fund look-through and risk contribution ([notebook](notebooks/02_portfolio_analytics.ipynb)) | Done |
-| 4a | Volatility forecasting: targets, features, baselines, evaluation | In review |
-| 4b | Volatility forecasting: gradient boosting, MLP, portfolio forecast | Planned |
+| 4a | Volatility forecasting: targets, features, baselines, evaluation | Done |
+| 4b | Volatility forecasting: gradient boosting, MLP, significance ([notebook](notebooks/03_volatility_forecasting.ipynb)) | In review |
+| 4c | Portfolio-level volatility forecast in the report | Planned |
 | 5 | Hidden risk and simulation | Planned |
 | 6 | Portfolio optimization | Planned |
 | 7 | Health score and insights | Planned |
@@ -139,14 +140,27 @@ uv run python -m portfolio_intel.forecasting
   stopped 21 trading days before each test year so no target overlaps it.
   Scored by QLIKE, RMSE and Mincer-Zarnowitz regression.
 
-Baseline results (out of sample, 2022-2026):
+Results (out of sample, 2022-2026, 53,370 forecasts per model):
 
-| Model | QLIKE | RMSE | MZ slope |
-| ----- | ----- | ---- | -------- |
-| HAR (5/21/63-day, logs) | 0.209 | 0.091 | 0.80 |
-| GARCH(1,1) | 0.247 | 0.109 | 0.62 |
-| EWMA (RiskMetrics) | 0.252 | 0.098 | 0.53 |
-| Naive (last 21 days) | 0.324 | 0.107 | 0.43 |
+| Model | QLIKE | RMSE | MZ slope | vs HAR (Diebold-Mariano p) |
+| ----- | ----- | ---- | -------- | -------------------------- |
+| HAR + gradient boosting (average) | 0.2017 | 0.088 | 0.84 | 0.058 (not significant at 5%) |
+| HAR (5/21/63-day, logs) | 0.2092 | 0.091 | 0.80 | - |
+| Gradient boosting | 0.2116 | 0.091 | 0.71 | 0.77 |
+| MLP (neural network) | 0.2440 | 0.109 | 0.41 | significantly worse |
+| GARCH(1,1) | 0.2474 | 0.109 | 0.62 | significantly worse |
+| EWMA (RiskMetrics) | 0.2519 | 0.098 | 0.53 | significantly worse |
+| Naive (last 21 days) | 0.3242 | 0.107 | 0.43 | significantly worse |
+
+No model significantly beats HAR, so **HAR is the production model**: as accurate
+as anything tested, four explainable coefficients, and usable for mutual funds
+(it needs only return history). Machine-learning models are tuned on a
+time-based validation year inside each training window, never on a random
+hold-out. Details and charts are in
+[notebooks/03_volatility_forecasting.ipynb](notebooks/03_volatility_forecasting.ipynb)
+(run the command above with `--save-predictions
+data/cache/forecast_predictions.parquet` first; the full run takes about six
+minutes).
 
 ## Known data limitations
 

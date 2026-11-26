@@ -6,6 +6,8 @@ far more examples than any one stock's history.
 """
 
 from collections.abc import Sequence
+from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -25,6 +27,7 @@ from portfolio_intel.market_data.price_history import (
     adjust_for_corporate_actions,
     to_price_rupees,
 )
+from portfolio_intel.portfolio import AssetType, load_portfolio
 
 HORIZON_DAYS = 21
 TARGET_COLUMN = "target_volatility"
@@ -123,3 +126,13 @@ def build_panel(
     # A zero price in the raw data makes a log ratio infinite; drop such rows.
     panel = panel.replace([np.inf, -np.inf], np.nan)
     return panel.dropna(subset=list(FEATURE_COLUMNS)).reset_index(drop=True)
+
+
+def sample_stock_symbols(portfolio_dir: Path) -> list[str]:
+    """Every NSE stock held directly in the sample portfolios."""
+    symbols: set[str] = set()
+    for path in sorted(portfolio_dir.glob("*.csv")):
+        for lot in load_portfolio(path, as_of=date.today()):
+            if lot.asset_type is AssetType.EQUITY:
+                symbols.add(lot.identifier)
+    return sorted(symbols)
