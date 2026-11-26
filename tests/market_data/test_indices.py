@@ -2,14 +2,17 @@ import math
 from datetime import date
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from portfolio_intel.market_data.indices import (
     IndexFileFormatError,
+    MissingIndexError,
     index_close_raw_path,
     index_close_trade_date,
     index_close_url,
     parse_index_closes,
+    select_index_closes,
 )
 
 NOV_20 = date(2026, 11, 20)
@@ -90,3 +93,26 @@ def test_trading_day_is_read_from_the_raw_file_name() -> None:
     trade_date = index_close_trade_date(raw_path)
 
     assert trade_date == date(2023, 4, 10)
+
+
+def make_index_table() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "index_name": ["Nifty 50", "Nifty 500", "Nifty 50"],
+            "trade_date": [NOV_20, NOV_20, date(2026, 11, 19)],
+            "close": [25800.6, 23500.0, 25514.3],
+        }
+    )
+
+
+def test_selected_index_closes_have_one_column_per_name_by_date() -> None:
+    closes = select_index_closes(make_index_table(), ["Nifty 500", "Nifty 50"])
+
+    assert list(closes.columns) == ["Nifty 500", "Nifty 50"]
+    assert closes.index.tolist() == [date(2026, 11, 19), NOV_20]
+    assert closes["Nifty 50"].tolist() == [25514.3, 25800.6]
+
+
+def test_unknown_index_name_raises() -> None:
+    with pytest.raises(MissingIndexError, match="Nifty 51"):
+        select_index_closes(make_index_table(), ["Nifty 51"])

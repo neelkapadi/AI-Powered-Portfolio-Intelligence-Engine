@@ -8,6 +8,7 @@ dependencies = [
     "pandas>=3.1.1",
     "pyarrow>=26.0.1",
     "requests>=2.34.2",
+    "statsmodels>=0.15.0",
 ]
 
 [dependency-groups]
@@ -17,6 +18,11 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.8",
     "types-requests>=2.33.0.20261030",
+]
+notebook = [
+    "ipykernel>=7.4.0",
+    "matplotlib>=3.11.2",
+    "nbconvert>=7.17.2",
 ]
 
 [build-system]

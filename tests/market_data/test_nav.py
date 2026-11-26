@@ -4,7 +4,11 @@ from decimal import Decimal
 
 import pytest
 
-from portfolio_intel.market_data.nav import NavFormatError, parse_nav_history
+from portfolio_intel.market_data.nav import (
+    NavFormatError,
+    parse_nav_history,
+    to_nav_series,
+)
 
 
 def make_response(rows: list[dict[str, str]], *, scheme_code: str = "120716") -> bytes:
@@ -65,3 +69,15 @@ def test_invalid_nav_rows_raise(
 def test_non_json_response_raises() -> None:
     with pytest.raises(NavFormatError, match="not JSON"):
         parse_nav_history(b"<html>error</html>", scheme_code="120716")
+
+
+def test_nav_series_is_float_indexed_by_date() -> None:
+    history = parse_nav_history(
+        make_response([{"date": "23-11-2026", "nav": "178.5983"}]),
+        scheme_code="120716",
+    )
+
+    series = to_nav_series(history)
+
+    assert series.to_dict() == {date(2026, 11, 23): 178.5983}
+    assert series.dtype == "float64"
