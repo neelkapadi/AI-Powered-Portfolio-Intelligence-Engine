@@ -15,8 +15,9 @@ Work is delivered in parts, one pull request per part.
 | ---- | ----- | ------ |
 | 0 | Project setup and engineering standards | Done |
 | 1 | Data layer from official NSE and AMFI sources | Done |
-| 2 | Exploratory data analysis ([notebook](notebooks/01_eda.ipynb)) | In review |
-| 3 | Analytics engine | Planned |
+| 2 | Exploratory data analysis ([notebook](notebooks/01_eda.ipynb)) | Done |
+| 3a | Valuation, performance, benchmarks and risk | In review |
+| 3b | Concentration, fund look-through and risk contribution | Planned |
 | 4 | Volatility forecasting | Planned |
 | 5 | Hidden risk and simulation | Planned |
 | 6 | Portfolio optimization | Planned |
@@ -88,6 +89,25 @@ To re-run it after building the data:
 uv sync --group notebook
 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
 ```
+
+## Portfolio analytics
+
+```bash
+uv run python -m portfolio_intel.analytics sample_portfolios/balanced.csv
+```
+
+For each portfolio this prints:
+
+- **Valuation** in exact rupees: market value, amount invested, unrealised gain.
+- **Returns:** XIRR (the investor's money-weighted return) and the
+  time-weighted CAGR (the holdings' own return, with purchases treated as cash
+  flows, not gains). A large gap between them means timing mattered.
+- **Risk:** volatility, maximum drawdown and recovery, Sharpe and Sortino, and
+  1-day historical VaR and CVaR at 95%. The risk-free rate is a stated 6%,
+  adjustable with `--risk-free-rate`.
+- **Benchmarks:** beta, alpha, R-squared, tracking error and up/down capture
+  against the Nifty 50 and Nifty 500. The primary benchmark is the one with the
+  higher R-squared.
 
 ## Known data limitations
 
