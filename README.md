@@ -13,8 +13,8 @@ Work is delivered in parts, one pull request per part.
 
 | Part | Scope | Status |
 | ---- | ----- | ------ |
-| 0 | Project setup and engineering standards | In review |
-| 1 | Data layer | Planned |
+| 0 | Project setup and engineering standards | Done |
+| 1 | Data layer from official NSE and AMFI sources | In review |
 | 2 | Exploratory data analysis | Planned |
 | 3 | Analytics engine | Planned |
 | 4 | Volatility forecasting | Planned |
@@ -23,6 +23,64 @@ Work is delivered in parts, one pull request per part.
 | 7 | Health score and insights | Planned |
 | 8 | Conversational agent | Planned |
 | 9 | API, dashboard and delivery | Planned |
+
+## Data sources
+
+| Data | Source | Notes |
+| ---- | ------ | ----- |
+| Daily stock prices | NSE equity bhavcopy archive | Old format until 5 Jul 2024, UDiFF format from 8 Jul 2024; both parsed |
+| Benchmarks and sector indices | NSE daily index closing file | Nifty 50, Nifty 500 and sector indices, with P/E, P/B and dividend yield |
+| Industry of each stock | NSE Nifty 500 constituent list | Current snapshot |
+| Splits and bonus issues | NSE corporate actions export | Downloaded by hand; see [data/reference/README.md](data/reference/README.md) |
+| Mutual fund NAVs | AMFI data via mfapi.in | A live test checks the mirror against AMFI's official file |
+
+Raw files are kept exactly as published under `data/raw/` and rebuilt into
+Parquet tables under `data/cache/`. Neither is committed.
+
+## Sample portfolios
+
+Five synthetic portfolios in [sample_portfolios/](sample_portfolios/), each built
+to show a different kind of risk. Holdings and dates are invented; each purchase
+price is the real adjusted close or NAV on the purchase date.
+
+| Portfolio | What it is designed to show |
+| --------- | --------------------------- |
+| `concentrated_it` | About 60% in IT services stocks |
+| `overlapping_funds` | Large-cap funds and direct stocks holding the same companies |
+| `high_beta_smallcap` | Volatile mid and small caps plus small-cap funds |
+| `balanced` | A diversified control case |
+| `over_diversified` | Thirty-plus large caps that behave like the index |
+
+Portfolio CSV columns: `asset_type` (`EQUITY` or `MUTUAL_FUND`), `identifier`
+(NSE symbol or AMFI scheme code), `quantity`, `purchase_price_inr`,
+`purchase_date` (ISO). Quantities and prices are as held today, after any bonus
+or split, matching broker holding statements.
+
+## Getting the data
+
+```bash
+uv run python -m portfolio_intel.market_data download   # NSE files from 2019, NAVs
+uv run python -m portfolio_intel.market_data build      # parse into Parquet tables
+uv run python -m portfolio_intel.market_data check      # validate sample portfolios
+```
+
+The first download fetches about 4,000 daily files at a polite pace and takes
+roughly an hour. It can be interrupted and restarted; cached files are skipped.
+`check` needs the corporate actions export in `data/reference/`.
+
+## Known data limitations
+
+- **Dividends are not added back.** Stock prices are adjusted for splits and
+  bonus issues only, and the Nifty indices used as benchmarks are price indices,
+  so the comparison is like-for-like price return.
+- **Rights issues and demergers are not adjusted.** Their price effect is usually
+  small; any one-day move above 35% that no corporate action explains stops the
+  `check` command.
+- **Symbol changes are not followed.** Stocks are matched by NSE symbol, so the
+  sample portfolios avoid renamed or demerged companies.
+- **Weekend special sessions are skipped.** Only Monday to Friday files are
+  requested.
+- **Industry labels are today's**, not historical.
 
 ## Development
 
@@ -34,7 +92,8 @@ uv sync
 uv run ruff format --check .
 uv run ruff check .
 uv run pyright
-uv run pytest
+uv run pytest                  # offline tests
+uv run pytest -m integration   # live checks against NSE, mfapi.in and AMFI
 ```
 
 Engineering standards, including the project-specific exceptions, are in
