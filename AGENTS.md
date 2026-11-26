@@ -263,6 +263,8 @@ Section 7 requires decimal-safe financial calculations. This project does two di
 
 Conversion from money values to statistical inputs MUST happen in one clearly named boundary function per data flow. Statistical results MUST NOT be converted back into ledger amounts.
 
+Exchange prices are quoted with at most two decimals, so stored prices MUST be whole paise (`int`). Parsing goes through `Decimal`, so no price passes through binary float before it is stored. NAVs, quantities and purchase prices are `Decimal`.
+
 ### 11.2 Strict typing with untyped third-party libraries
 
 Section 5 requires Pyright strict checking. Several numerical libraries (for example pandas, statsmodels and arch) ship incomplete type information.
@@ -279,6 +281,7 @@ Section 7 prefers timezone-aware instants. Daily market data (closing prices, NA
 
 - Sample portfolios are synthetic. Real client holdings MUST NOT be committed.
 - Downloaded market data is cached locally under `data/` and never committed; it must be reproducible from the loader code.
+- Files that code cannot fetch (for example NSE corporate actions exports, which NSE only serves to browsers) are saved under `data/reference/` and committed, with download steps in `data/reference/README.md`.
 - User-facing output is analytics and education, not investment advice. Any recommendation-like output MUST carry a disclaimer.
 
 
