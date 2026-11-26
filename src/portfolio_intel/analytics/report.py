@@ -9,6 +9,7 @@ import pandas as pd
 
 from portfolio_intel.analysis.correlation import correlation_clusters
 from portfolio_intel.analytics.concentration import (
+    UNCLASSIFIED_SECTOR,
     effective_number_of_holdings,
     herfindahl_index,
     sector_weights,
@@ -37,6 +38,12 @@ from portfolio_intel.forecasting.portfolio_forecast import (
     forecast_portfolio,
 )
 from portfolio_intel.portfolio import AssetType, Lot
+from portfolio_intel.simulation.historical import (
+    InsufficientSimulationHistoryError,
+    TailRisk,
+    simulate_tail_risk,
+)
+from portfolio_intel.simulation.stress import StressResult, run_stress_tests
 
 # Holdings whose returns correlate at least this much on average count as one
 # bet. Part 2 found typical correlation of 0.2-0.3 between unrelated stocks and
@@ -79,6 +86,9 @@ class PortfolioAnalytics:
         fund_overlaps: Pairwise overlap of the funds held, largest first.
         volatility_forecast: HAR forecast of next month's volatility, or None
             when no forecasting models were supplied.
+        tail_risk: Simulated next-month VaR and CVaR (needs the forecast).
+        tail_risk_doubled_volatility: The same if volatility doubled.
+        stress_tests: Historical replays and hypothetical shocks.
     """
 
     performance: PortfolioPerformance
@@ -90,6 +100,9 @@ class PortfolioAnalytics:
     risk_contributions: dict[str, float]
     fund_overlaps: list[FundOverlap]
     volatility_forecast: VolatilityForecast | None
+    tail_risk: TailRisk | None
+    tail_risk_doubled_volatility: TailRisk | None
+    stress_tests: list[StressResult]
 
 
 def summarize_concentration(weights: Mapping[str, float]) -> ConcentrationSummary:
@@ -153,6 +166,8 @@ def analyze_portfolio(
     overlaps.sort(key=lambda pair: pair.overlap, reverse=True)
 
     forecast = None
+    tail = None
+    tail_doubled = None
     if volatility_models is not None:
         forecast = forecast_portfolio(
             volatility_models,
@@ -161,15 +176,46 @@ def analyze_portfolio(
             fund_codes=fund_codes,
             as_of=as_of,
         )
+        # Simulate next month from today's forecasts, and again with them doubled.
+        # A portfolio with under a year of common history gets no estimate.
+        doubled = {
+            identifier: 2 * volatility
+            for identifier, volatility in forecast.holding_volatility.items()
+        }
+        try:
+            tail = simulate_tail_risk(
+                market_data.prices, weights, forecast.holding_volatility
+            )
+            tail_doubled = simulate_tail_risk(market_data.prices, weights, doubled)
+        except InsufficientSimulationHistoryError:
+            tail, tail_doubled = None, None
+
+    look_through_sectors = sector_weights(exposure_weights, sector_labels)
+    stock_sectors = [
+        sector
+        for sector in look_through_sectors
+        if sector not in {OTHER_ASSETS_NAME, UNCLASSIFIED_SECTOR}
+    ]
+    stress = run_stress_tests(
+        weights,
+        market_data.prices,
+        market_data.benchmark_closes["Nifty 50"],
+        exposures=exposures,
+        sectors=industries,
+        largest_sector=stock_sectors[0] if stock_sectors else None,
+    )
 
     return PortfolioAnalytics(
         performance=performance,
         holding_concentration=summarize_concentration(weights),
         stock_concentration=summarize_concentration(exposure_weights),
         look_through=exposures,
-        sector_weights=sector_weights(exposure_weights, sector_labels),
+        sector_weights=look_through_sectors,
         independent_bets=bets,
         risk_contributions=risk_contributions(weights, daily_returns),
         fund_overlaps=overlaps,
         volatility_forecast=forecast,
+        tail_risk=tail,
+        tail_risk_doubled_volatility=tail_doubled,
+        stress_tests=stress,
     )

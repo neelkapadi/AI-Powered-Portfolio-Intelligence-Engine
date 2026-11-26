@@ -145,6 +145,42 @@ def format_hidden_risks(analytics: PortfolioAnalytics) -> list[str]:
         for identifier, volatility in riskiest[:3]:
             lines.append(f"    {identifier:<12} forecast volatility {volatility:6.1%}")
 
+    tail = analytics.tail_risk
+    if tail is not None:
+        value = float(analytics.performance.market_value_inr)
+        lines.append(
+            f"  Next-month loss (simulated, {tail.paths:,} paths): 95% VaR "
+            f"{tail.value_at_risk_95:.1%} (about Rs {tail.value_at_risk_95 * value:,.0f}), "
+            f"CVaR {tail.expected_shortfall_95:.1%}; 99% VaR {tail.value_at_risk_99:.1%} "
+            f"(normal model would say {tail.normal_value_at_risk_99:.1%})"
+        )
+        lines.append(
+            f"    chance of losing more than 10% in a month: "
+            f"{tail.probability_large_loss:.1%}"
+        )
+    doubled = analytics.tail_risk_doubled_volatility
+    if doubled is not None:
+        lines.append(
+            f"    if volatility doubled: 95% VaR {doubled.value_at_risk_95:.1%}, "
+            f"99% VaR {doubled.value_at_risk_99:.1%}"
+        )
+
+    lines.append("  Stress tests (today's holdings):")
+    for result in analytics.stress_tests:
+        market = (
+            ""
+            if result.market_return is None
+            else f" (Nifty 50 {result.market_return:+.1%})"
+        )
+        note = (
+            f"; {len(result.proxied_holdings)} estimated from beta"
+            if result.proxied_holdings
+            else ""
+        )
+        lines.append(
+            f"    {result.scenario:<36} {result.portfolio_return:+7.1%}{market}{note}"
+        )
+
     if analytics.fund_overlaps:
         lines.append("  Fund overlap (share of assets held in common):")
         for pair in analytics.fund_overlaps[:3]:
