@@ -1,14 +1,18 @@
 import math
 from datetime import date
+from pathlib import Path
 
 import pytest
 
 from portfolio_intel.market_data.indices import (
     IndexFileFormatError,
+    index_close_raw_path,
+    index_close_trade_date,
     index_close_url,
     parse_index_closes,
 )
 
+NOV_20 = date(2026, 11, 20)
 HEADER = (
     "Index Name,Index Date,Open Index Value,High Index Value,Low Index Value,"
     "Closing Index Value,Points Change,Change(%),Volume,Turnover (Rs. Cr.),"
@@ -31,7 +35,7 @@ def test_index_file_is_parsed_with_absent_values_as_nan() -> None:
         + "Nifty New Index,20-11-2026,100,100,100,101.5,1.5,1.5,-,-,-,-,-\n"
     ).encode()
 
-    closes = parse_index_closes(csv_bytes)
+    closes = parse_index_closes(csv_bytes, trade_date=NOV_20)
 
     nifty, new_index = closes.to_dict("records")
     assert nifty == {
@@ -52,9 +56,37 @@ def test_malformed_number_raises_instead_of_becoming_nan() -> None:
     ).encode()
 
     with pytest.raises(ValueError):
-        parse_index_closes(csv_bytes)
+        parse_index_closes(csv_bytes, trade_date=NOV_20)
 
 
 def test_missing_columns_raise_format_error() -> None:
     with pytest.raises(IndexFileFormatError, match="Missing index columns"):
-        parse_index_closes(b"Index Name,Index Date\nNifty 50,20-11-2026\n")
+        parse_index_closes(
+            b"Index Name,Index Date\nNifty 50,20-11-2026\n", trade_date=NOV_20
+        )
+
+
+def make_nifty_file(date_text: str) -> bytes:
+    return (HEADER + f"Nifty 50,{date_text},1,1,1,17624.05,1,1,1,1,1,1,1\n").encode()
+
+
+def test_file_with_day_and_month_swapped_is_assigned_its_trading_day() -> None:
+    # NSE's file for 10 April 2023 writes the date as 04-10-2023.
+    april_10 = date(2023, 4, 10)
+
+    closes = parse_index_closes(make_nifty_file("04-10-2023"), trade_date=april_10)
+
+    assert closes["trade_date"].tolist() == [april_10]
+
+
+def test_file_for_another_day_raises() -> None:
+    with pytest.raises(IndexFileFormatError, match="contains dates like"):
+        parse_index_closes(make_nifty_file("21-11-2026"), trade_date=NOV_20)
+
+
+def test_trading_day_is_read_from_the_raw_file_name() -> None:
+    raw_path = index_close_raw_path(Path("data/raw"), date(2023, 4, 10))
+
+    trade_date = index_close_trade_date(raw_path)
+
+    assert trade_date == date(2023, 4, 10)
