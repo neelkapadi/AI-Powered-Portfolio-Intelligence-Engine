@@ -197,6 +197,28 @@ def fixed_weight_volatility(
     return math.sqrt(float(np.mean(log_portfolio**2)) * TRADING_DAYS_PER_YEAR)
 
 
+def weights_on_day(
+    lots: Sequence[Lot], prices: pd.DataFrame, *, position: int
+) -> dict[str, float] | None:
+    """Value weights of the lots already bought by row ``position`` of ``prices``.
+
+    Returns None when nothing had been bought yet. Statistical weights only:
+    quantities and prices are converted to float here.
+    """
+    as_of = prices.index[position]
+    held = [lot for lot in lots if lot.purchase_date <= as_of]
+    if not held:
+        return None
+    closing = prices.iloc[position].to_numpy(dtype=np.float64)
+    price_today = dict(zip(map(str, prices.columns), closing, strict=True))
+    values: dict[str, float] = {}
+    for lot in held:
+        value = float(lot.quantity) * float(price_today[lot.identifier])
+        values[lot.identifier] = values.get(lot.identifier, 0.0) + value
+    total = sum(values.values())
+    return {identifier: value / total for identifier, value in values.items()}
+
+
 def backtest_portfolio_forecast(
     lots: Sequence[Lot],
     prices: pd.DataFrame,
@@ -232,19 +254,9 @@ def backtest_portfolio_forecast(
             if position + HORIZON_DAYS >= len(calendar):
                 break
             as_of = calendar[position]
-            held = [lot for lot in lots if lot.purchase_date <= as_of]
-            if not held:
+            weights = weights_on_day(lots, prices, position=position)
+            if weights is None:
                 continue
-            closing = prices.iloc[position].to_numpy(dtype=np.float64)
-            price_today = dict(zip(map(str, prices.columns), closing, strict=True))
-            values: dict[str, float] = {}
-            for lot in held:
-                value = float(lot.quantity) * float(price_today[lot.identifier])
-                values[lot.identifier] = values.get(lot.identifier, 0.0) + value
-            total = sum(values.values())
-            weights = {
-                identifier: value / total for identifier, value in values.items()
-            }
 
             forecast = forecast_portfolio(
                 models, weights, prices, fund_codes=fund_codes, as_of=as_of

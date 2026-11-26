@@ -20,8 +20,8 @@ Work is delivered in parts, one pull request per part.
 | 3b | Concentration, fund look-through and risk contribution ([notebook](notebooks/02_portfolio_analytics.ipynb)) | Done |
 | 4a | Volatility forecasting: targets, features, baselines, evaluation | Done |
 | 4b | Volatility forecasting: gradient boosting, MLP, significance ([notebook](notebooks/03_volatility_forecasting.ipynb)) | Done |
-| 4c | Portfolio-level volatility forecast in the report | In review |
-| 5 | Hidden risk and simulation | Planned |
+| 4c | Portfolio-level volatility forecast in the report | Done |
+| 5 | Risk simulation, VaR backtest and stress tests ([notebook](notebooks/04_risk_simulation.ipynb)) | In review |
 | 6 | Portfolio optimization | Planned |
 | 7 | Health score and insights | Planned |
 | 8 | Conversational agent | Planned |
@@ -190,6 +190,29 @@ Walk-forward check on the five sample portfolios, every 21 trading days from
 
 HAR beats the naive forecast (last month's volatility) for every portfolio,
 with 26% lower loss overall, and errs slightly on the high side.
+
+## Risk simulation and stress tests
+
+The portfolio report includes next month's **value at risk** and **stress
+tests**:
+
+- **Filtered historical simulation:** 10,000 simulated months built from real
+  past days (keeping correlations), each day's returns divided by the
+  volatility at the time and rescaled to today's HAR forecast. Reports VaR and
+  CVaR at 95% and 99%, the chance of losing more than 10%, and VaR if
+  volatility doubled. Rupee VaR is an estimate, never a ledger amount.
+- **VaR backtest** (`uv run python -m portfolio_intel.simulation`): 290
+  monthly forecasts on the sample portfolios, 2022-2026. 95% VaR breached in
+  6.2% of months (Kupiec p = 0.36), 99% VaR in 0.7% (p = 0.57); both pass.
+  The period has no crash as severe as March 2020.
+- **Stress tests:** today's holdings replayed through the COVID crash, the
+  worst day, the 2022 sell-off, election-results day 2024 and the 2024-25
+  correction (unlisted holdings use beta times the Nifty move), plus a 10%
+  market fall and a 20% fall in the portfolio's largest sector.
+
+Market-regime models (for example hidden Markov models) were left out: the
+independent-bets analysis and volatility forecasts already cover what they
+would add.
 
 ## Known data limitations
 

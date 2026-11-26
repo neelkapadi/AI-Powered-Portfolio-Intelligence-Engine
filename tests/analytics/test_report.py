@@ -101,3 +101,39 @@ def test_report_includes_a_forecast_when_models_are_given() -> None:
     assert (
         0 < forecast.portfolio_volatility <= max(forecast.holding_volatility.values())
     )
+
+
+def test_short_history_gives_no_tail_risk_but_still_stress_tests() -> None:
+    price_table, index_table, fund = make_tables()
+    fund_holdings = pd.DataFrame(
+        {"scheme_code": ["120716"], "isin": [ABC_ISIN], "weight": [0.60]}
+    )
+    lots = make_lots()
+    market_data = build_market_data(
+        lots,
+        price_table=price_table,
+        index_table=index_table,
+        corporate_actions=[
+            CorporateAction("ABC", BONUS_DAY, ActionKind.BONUS, Fraction(1, 2))
+        ],
+        nav_histories={"120716": fund},
+        as_of=AS_OF,
+    )
+    har = HarModel()
+    har.fit(return_panel(market_data.prices))
+
+    analytics = analyze_portfolio(
+        lots,
+        market_data,
+        fund_holdings=fund_holdings,
+        isin_symbols={ABC_ISIN: "ABC"},
+        industries={"ABC": "Information Technology"},
+        as_of=AS_OF,
+        volatility_models=HoldingVolatilityModels(stocks=har, funds=har),
+    )
+
+    # 120 days of history is too little to simulate, so no estimate is made.
+    assert analytics.tail_risk is None
+    # Past episodes predate the data and are skipped; the two shocks remain.
+    names = [result.scenario for result in analytics.stress_tests]
+    assert names == ["Nifty 50 -10%", "Information Technology -20%"]
