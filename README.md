@@ -19,8 +19,8 @@ Work is delivered in parts, one pull request per part.
 | 3a | Valuation, performance, benchmarks and risk | Done |
 | 3b | Concentration, fund look-through and risk contribution ([notebook](notebooks/02_portfolio_analytics.ipynb)) | Done |
 | 4a | Volatility forecasting: targets, features, baselines, evaluation | Done |
-| 4b | Volatility forecasting: gradient boosting, MLP, significance ([notebook](notebooks/03_volatility_forecasting.ipynb)) | In review |
-| 4c | Portfolio-level volatility forecast in the report | Planned |
+| 4b | Volatility forecasting: gradient boosting, MLP, significance ([notebook](notebooks/03_volatility_forecasting.ipynb)) | Done |
+| 4c | Portfolio-level volatility forecast in the report | In review |
 | 5 | Hidden risk and simulation | Planned |
 | 6 | Portfolio optimization | Planned |
 | 7 | Health score and insights | Planned |
@@ -161,6 +161,35 @@ hold-out. Details and charts are in
 (run the command above with `--save-predictions
 data/cache/forecast_predictions.parquet` first; the full run takes about six
 minutes).
+
+### Portfolio volatility forecast
+
+The portfolio report now includes **next month's forecast volatility** for each
+holding and for the whole portfolio. HAR needs only return history, so it also
+covers mutual funds (NAVs have no daily high or low). Stocks and funds get
+separate HAR fits because HAR reverts towards its training data's long-run
+level: a stock-trained HAR forecast funds at 17.6% against 12.7% realized
+(QLIKE 0.356), the fund-trained one at 14.3% (QLIKE 0.260). Holding forecasts
+are combined with the last year's correlations: sigma_p = sqrt(v' C v).
+
+```bash
+uv run python -m portfolio_intel.forecasting --portfolio-backtest
+```
+
+Walk-forward check on the five sample portfolios, every 21 trading days from
+2022 (290 forecasts):
+
+| Portfolio | QLIKE HAR | QLIKE naive | Mean forecast | Mean realized |
+| --------- | --------- | ----------- | ------------- | ------------- |
+| balanced | 0.250 | 0.301 | 13.3% | 11.5% |
+| concentrated_it | 0.138 | 0.221 | 20.2% | 18.9% |
+| high_beta_smallcap | 0.280 | 0.438 | 22.6% | 22.2% |
+| over_diversified | 0.236 | 0.262 | 14.9% | 13.2% |
+| overlapping_funds | 0.280 | 0.386 | 14.4% | 12.8% |
+| All | 0.237 | 0.322 | 17.1% | 15.7% |
+
+HAR beats the naive forecast (last month's volatility) for every portfolio,
+with 26% lower loss overall, and errs slightly on the high side.
 
 ## Known data limitations
 
