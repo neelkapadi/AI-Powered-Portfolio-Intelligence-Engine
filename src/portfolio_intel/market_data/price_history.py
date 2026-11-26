@@ -30,23 +30,40 @@ class PriceJump:
     change: float
 
 
-def to_close_rupees(price_table: pd.DataFrame, symbols: Sequence[str]) -> pd.DataFrame:
-    """Raw closing prices in rupees, one column per symbol and one row per day.
+PRICE_COLUMNS = ("open_paise", "high_paise", "low_paise", "close_paise")
+
+
+def to_price_rupees(
+    price_table: pd.DataFrame, symbols: Sequence[str], *, column: str
+) -> pd.DataFrame:
+    """Raw prices from one paise column in rupees, one column per symbol.
 
     This is the single boundary where exact paise become float64 statistics.
 
     Raises:
+        ValueError: ``column`` is not one of the stored price columns.
         MissingPriceDataError: Some symbols never appear in the price table.
     """
+    if column not in PRICE_COLUMNS:
+        raise ValueError(f"Unknown price column {column!r}")
     available = set(price_table["symbol"])
     missing_symbols = sorted(set(symbols) - available)
     if missing_symbols:
         raise MissingPriceDataError(f"No NSE prices for: {missing_symbols}")
 
     selected = price_table[price_table["symbol"].isin(symbols)]
-    closes = selected.pivot(index="trade_date", columns="symbol", values="close_paise")
-    closes = closes.sort_index().astype("float64") / PAISE_PER_RUPEE
-    return closes[list(symbols)]
+    prices = selected.pivot(index="trade_date", columns="symbol", values=column)
+    prices = prices.sort_index().astype("float64") / PAISE_PER_RUPEE
+    return prices[list(symbols)]
+
+
+def to_close_rupees(price_table: pd.DataFrame, symbols: Sequence[str]) -> pd.DataFrame:
+    """Raw closing prices in rupees, one column per symbol and one row per day.
+
+    Raises:
+        MissingPriceDataError: Some symbols never appear in the price table.
+    """
+    return to_price_rupees(price_table, symbols, column="close_paise")
 
 
 def adjust_for_corporate_actions(

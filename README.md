@@ -17,8 +17,9 @@ Work is delivered in parts, one pull request per part.
 | 1 | Data layer from official NSE and AMFI sources | Done |
 | 2 | Exploratory data analysis ([notebook](notebooks/01_eda.ipynb)) | Done |
 | 3a | Valuation, performance, benchmarks and risk | Done |
-| 3b | Concentration, fund look-through and risk contribution ([notebook](notebooks/02_portfolio_analytics.ipynb)) | In review |
-| 4 | Volatility forecasting | Planned |
+| 3b | Concentration, fund look-through and risk contribution ([notebook](notebooks/02_portfolio_analytics.ipynb)) | Done |
+| 4a | Volatility forecasting: targets, features, baselines, evaluation | In review |
+| 4b | Volatility forecasting: gradient boosting, MLP, portfolio forecast | Planned |
 | 5 | Hidden risk and simulation | Planned |
 | 6 | Portfolio optimization | Planned |
 | 7 | Health score and insights | Planned |
@@ -119,6 +120,33 @@ For each portfolio this prints:
 compares all five sample portfolios. For example, overlapping_funds has 7
 holdings but only 2 independent bets, and ICICI Bank is 27% of it after
 looking through the funds.
+
+## Volatility forecasting
+
+Part 2 showed that price direction cannot be forecast but volatility clusters,
+so Part 4 forecasts each stock's **annualized volatility over the next 21
+trading days**.
+
+```bash
+uv run python -m portfolio_intel.forecasting
+```
+
+- **Panel:** 45 sample-portfolio stocks x about 1,900 days (84,859 rows).
+- **Features** (known at day t): realized volatility over 5/21/63 days,
+  Parkinson and Garman-Klass range estimators from daily OHLC, EWMA
+  volatility, the largest recent move, India VIX and Nifty 50 volatility.
+- **Evaluation:** walk-forward by calendar year (test 2022-2026), training
+  stopped 21 trading days before each test year so no target overlaps it.
+  Scored by QLIKE, RMSE and Mincer-Zarnowitz regression.
+
+Baseline results (out of sample, 2022-2026):
+
+| Model | QLIKE | RMSE | MZ slope |
+| ----- | ----- | ---- | -------- |
+| HAR (5/21/63-day, logs) | 0.209 | 0.091 | 0.80 |
+| GARCH(1,1) | 0.247 | 0.109 | 0.62 |
+| EWMA (RiskMetrics) | 0.252 | 0.098 | 0.53 |
+| Naive (last 21 days) | 0.324 | 0.107 | 0.43 |
 
 ## Known data limitations
 
