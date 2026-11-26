@@ -31,6 +31,11 @@ from portfolio_intel.analytics.risk_contribution import (
     DEFAULT_LOOKBACK_DAYS,
     risk_contributions,
 )
+from portfolio_intel.forecasting.portfolio_forecast import (
+    HoldingVolatilityModels,
+    VolatilityForecast,
+    forecast_portfolio,
+)
 from portfolio_intel.portfolio import AssetType, Lot
 
 # Holdings whose returns correlate at least this much on average count as one
@@ -72,6 +77,8 @@ class PortfolioAnalytics:
         independent_bets: Holdings grouped by how closely they move together.
         risk_contributions: Share of portfolio variance from each holding.
         fund_overlaps: Pairwise overlap of the funds held, largest first.
+        volatility_forecast: HAR forecast of next month's volatility, or None
+            when no forecasting models were supplied.
     """
 
     performance: PortfolioPerformance
@@ -82,6 +89,7 @@ class PortfolioAnalytics:
     independent_bets: list[list[str]]
     risk_contributions: dict[str, float]
     fund_overlaps: list[FundOverlap]
+    volatility_forecast: VolatilityForecast | None
 
 
 def summarize_concentration(weights: Mapping[str, float]) -> ConcentrationSummary:
@@ -103,11 +111,13 @@ def analyze_portfolio(
     industries: Mapping[str, str],
     as_of: date,
     risk_free_rate: float = DEFAULT_RISK_FREE_RATE,
+    volatility_models: HoldingVolatilityModels | None = None,
 ) -> PortfolioAnalytics:
-    """Run every Part 3 measure on one portfolio.
+    """Run every Part 3 measure on one portfolio, plus the Part 4 forecast.
 
     ``industries`` maps NSE symbols to their Nifty 500 industry; stocks outside
-    that list are reported as unclassified.
+    that list are reported as unclassified. Without ``volatility_models`` the
+    report has no volatility forecast.
     """
     performance = analyze_performance(
         lots, market_data, as_of=as_of, risk_free_rate=risk_free_rate
@@ -142,6 +152,16 @@ def analyze_portfolio(
     ]
     overlaps.sort(key=lambda pair: pair.overlap, reverse=True)
 
+    forecast = None
+    if volatility_models is not None:
+        forecast = forecast_portfolio(
+            volatility_models,
+            weights,
+            market_data.prices,
+            fund_codes=fund_codes,
+            as_of=as_of,
+        )
+
     return PortfolioAnalytics(
         performance=performance,
         holding_concentration=summarize_concentration(weights),
@@ -151,4 +171,5 @@ def analyze_portfolio(
         independent_bets=bets,
         risk_contributions=risk_contributions(weights, daily_returns),
         fund_overlaps=overlaps,
+        volatility_forecast=forecast,
     )

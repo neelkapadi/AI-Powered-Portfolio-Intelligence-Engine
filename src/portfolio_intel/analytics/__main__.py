@@ -20,6 +20,8 @@ from portfolio_intel.analytics.portfolio_analysis import (
 )
 from portfolio_intel.analytics.report import PortfolioAnalytics, analyze_portfolio
 from portfolio_intel.analytics.risk import DEFAULT_RISK_FREE_RATE
+from portfolio_intel.forecasting.portfolio_forecast import fit_holding_models
+from portfolio_intel.forecasting.training_data import load_training_prices
 from portfolio_intel.market_data.fund_holdings import isin_to_symbol, load_fund_holdings
 from portfolio_intel.market_data.pipeline import (
     DataPaths,
@@ -131,6 +133,18 @@ def format_hidden_risks(analytics: PortfolioAnalytics) -> list[str]:
             f"    {identifier:<12} risk {risk_share:6.1%}  money {money_share:6.1%}"
         )
 
+    forecast = analytics.volatility_forecast
+    if forecast is not None:
+        lines.append(
+            f"  Next {forecast.horizon_days} trading days (HAR forecast): portfolio "
+            f"volatility {forecast.portfolio_volatility:.1%} a year"
+        )
+        riskiest = sorted(
+            forecast.holding_volatility.items(), key=lambda item: item[1], reverse=True
+        )
+        for identifier, volatility in riskiest[:3]:
+            lines.append(f"    {identifier:<12} forecast volatility {volatility:6.1%}")
+
     if analytics.fund_overlaps:
         lines.append("  Fund overlap (share of assets held in common):")
         for pair in analytics.fund_overlaps[:3]:
@@ -155,6 +169,12 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--as-of", type=date.fromisoformat, default=date.today())
     parser.add_argument("--risk-free-rate", type=float, default=DEFAULT_RISK_FREE_RATE)
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
+    parser.add_argument(
+        "--training-portfolios",
+        type=Path,
+        default=Path("sample_portfolios"),
+        help="portfolios whose stocks train the volatility model",
+    )
     return parser.parse_args(argv)
 
 
@@ -170,6 +190,13 @@ def main(argv: Sequence[str]) -> int:
     isin_symbols = isin_to_symbol(price_table)
     nifty_500 = load_nifty_500_list(paths)
     industries = dict(zip(nifty_500["symbol"], nifty_500["industry"], strict=True))
+    stock_prices, fund_prices = load_training_prices(
+        paths,
+        price_table=price_table,
+        corporate_actions=corporate_actions,
+        portfolio_dir=arguments.training_portfolios,
+    )
+    volatility_models = fit_holding_models(stock_prices, fund_prices)
 
     for portfolio_path in arguments.portfolios:
         lots = load_portfolio(portfolio_path, as_of=arguments.as_of)
@@ -194,6 +221,7 @@ def main(argv: Sequence[str]) -> int:
             industries=industries,
             as_of=arguments.as_of,
             risk_free_rate=arguments.risk_free_rate,
+            volatility_models=volatility_models,
         )
         print(format_report(portfolio_path.stem, analytics))
         print()

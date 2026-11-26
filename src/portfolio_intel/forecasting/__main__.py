@@ -12,8 +12,10 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
+from portfolio_intel.analytics.portfolio_analysis import build_market_data
 from portfolio_intel.forecasting.baselines import (
     EwmaModel,
     GarchModel,
@@ -24,17 +26,22 @@ from portfolio_intel.forecasting.baselines import (
 from portfolio_intel.forecasting.dataset import build_panel, sample_stock_symbols
 from portfolio_intel.forecasting.evaluation import (
     combine_predictions,
+    qlike_loss,
     score_by_model,
     walk_forward_folds,
     walk_forward_predictions,
 )
 from portfolio_intel.forecasting.ml_models import gradient_boosting_model, mlp_model
+from portfolio_intel.forecasting.portfolio_forecast import backtest_portfolio_forecast
 from portfolio_intel.forecasting.significance import compare_models
+from portfolio_intel.forecasting.training_data import load_training_prices
 from portfolio_intel.market_data.pipeline import (
     DataPaths,
+    load_nav_history,
     load_reference_corporate_actions,
     read_cached_table,
 )
+from portfolio_intel.portfolio import AssetType, load_portfolio
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +73,65 @@ def add_combination(predictions: pd.DataFrame) -> pd.DataFrame:
     return pd.concat([predictions, combined], ignore_index=True)
 
 
+def run_portfolio_backtest(arguments: argparse.Namespace, paths: DataPaths) -> None:
+    """Check HAR portfolio forecasts against realized volatility for each portfolio."""
+    price_table = read_cached_table(paths.equity_prices_path)
+    index_table = read_cached_table(paths.index_closes_path)
+    corporate_actions = load_reference_corporate_actions(paths)
+    stock_prices, fund_prices = load_training_prices(
+        paths,
+        price_table=price_table,
+        corporate_actions=corporate_actions,
+        portfolio_dir=arguments.portfolios,
+    )
+    as_of = max(index_table["trade_date"])
+
+    print(
+        f"{'Portfolio':<22} {'months':>6} {'QLIKE HAR':>10} {'QLIKE naive':>12} {'mean forecast':>14} {'mean realized':>14}"
+    )
+    results: list[pd.DataFrame] = []
+    for path in sorted(arguments.portfolios.glob("*.csv")):
+        lots = load_portfolio(path, as_of=as_of)
+        fund_codes = {
+            lot.identifier for lot in lots if lot.asset_type is AssetType.MUTUAL_FUND
+        }
+        market_data = build_market_data(
+            lots,
+            price_table=price_table,
+            index_table=index_table,
+            corporate_actions=corporate_actions,
+            nav_histories={code: load_nav_history(paths, code) for code in fund_codes},
+            as_of=as_of,
+        )
+        backtest = backtest_portfolio_forecast(
+            lots,
+            market_data.prices,
+            training_stock_prices=stock_prices,
+            training_fund_prices=fund_prices,
+            fund_codes=fund_codes,
+            first_test_year=arguments.first_test_year,
+        )
+        backtest.insert(0, "portfolio", path.stem)
+        results.append(backtest)
+        print_backtest_line(path.stem, backtest)
+
+    combined = pd.concat(results, ignore_index=True)
+    print_backtest_line("All portfolios", combined)
+    if arguments.save_predictions:
+        combined.to_parquet(arguments.save_predictions, index=False)
+
+
+def print_backtest_line(label: str, backtest: pd.DataFrame) -> None:
+    """One row of the portfolio backtest table."""
+    realized = backtest["realized"].to_numpy(dtype=np.float64)
+    forecast = backtest["forecast"].to_numpy(dtype=np.float64)
+    naive = backtest["naive"].to_numpy(dtype=np.float64)
+    print(
+        f"{label:<22} {len(backtest):>6} {qlike_loss(forecast, realized):>10.4f} "
+        f"{qlike_loss(naive, realized):>12.4f} {forecast.mean():>14.1%} {realized.mean():>14.1%}"
+    )
+
+
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Define and parse the command-line interface."""
     parser = argparse.ArgumentParser(prog="python -m portfolio_intel.forecasting")
@@ -78,6 +144,11 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument(
         "--save-predictions", type=Path, help="write out-of-sample forecasts to Parquet"
     )
+    parser.add_argument(
+        "--portfolio-backtest",
+        action="store_true",
+        help="check HAR portfolio forecasts on the sample portfolios instead",
+    )
     return parser.parse_args(argv)
 
 
@@ -87,6 +158,9 @@ def main(argv: Sequence[str]) -> int:
     arguments = parse_arguments(argv)
     include_ml = not arguments.baselines_only
     paths = DataPaths(arguments.data_dir)
+    if arguments.portfolio_backtest:
+        run_portfolio_backtest(arguments, paths)
+        return 0
     panel = build_panel(
         read_cached_table(paths.equity_prices_path),
         read_cached_table(paths.index_closes_path),
