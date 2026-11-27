@@ -1,0 +1,41 @@
+# docker compose up --build   then open http://localhost:8501
+#
+# Needs the market data built locally first (see the README: Getting the
+# data); ./data is mounted into the containers. Ports are published on
+# 127.0.0.1 only, because the API has no authentication.
+services:
+  api:
+    build: .
+    image: portfolio-intel
+    command: ["python", "-m", "portfolio_intel.api", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      # Optional: passed through from your shell for chat and model summaries.
+      - GROQ_API_KEY
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 3
+      # Loading the market data and fitting the models takes about a minute.
+      start_period: 180s
+
+  dashboard:
+    image: portfolio-intel
+    command:
+      - streamlit
+      - run
+      - src/portfolio_intel/dashboard/app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --server.headless=true
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      - PORTFOLIO_API_URL=http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy

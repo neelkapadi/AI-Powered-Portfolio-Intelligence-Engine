@@ -1,0 +1,15 @@
+# Only the source, sample portfolios and dependency files go into the image.
+# Market data is mounted at run time; secrets and local tooling never enter it.
+.git
+.github
+.venv
+.claude
+.env
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+data
+notebooks
+tests
+scripts
