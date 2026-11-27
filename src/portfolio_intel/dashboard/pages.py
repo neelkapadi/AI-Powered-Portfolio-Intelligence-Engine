@@ -18,6 +18,14 @@ SEVERITY_ICONS = {"HIGH": "🔴", "MEDIUM": "🟠", "LOW": "🟡", "INFO": "🔵
 
 PERCENT = st.column_config.NumberColumn(format="percent")
 LOOK_THROUGH_CHART_LINES = 12
+# None shows everything since the first purchase.
+CHART_PERIODS: dict[str, pd.DateOffset | None] = {
+    "1 month": pd.DateOffset(months=1),
+    "3 months": pd.DateOffset(months=3),
+    "1 year": pd.DateOffset(years=1),
+    "3 years": pd.DateOffset(years=3),
+    "Since first purchase": None,
+}
 
 
 def rupees(amount: Decimal) -> str:
@@ -135,6 +143,47 @@ def render_overview(report: schemas.PortfolioReport) -> None:
             hide_index=True,
             column_config={"overlap": PERCENT},
         )
+
+
+def render_performance(performance: schemas.PerformanceHistory) -> None:
+    """Growth against the benchmarks over a chosen period, and recent returns."""
+    growth = pd.DataFrame(performance.growth, index=pd.to_datetime(performance.dates))
+    period = st.radio(
+        "Period", list(CHART_PERIODS), index=len(CHART_PERIODS) - 1, horizontal=True
+    )
+    offset = CHART_PERIODS[period]
+
+    # Restart every line at 0% on the period's first day, so the lines compare fairly.
+    shown = growth
+    if offset is not None:
+        shown = growth.loc[growth.index[-1] - offset :]
+    cumulative = (shown / shown.iloc[0] - 1) * 100
+    st.line_chart(  # pyright: ignore[reportUnknownMemberType]
+        cumulative, x_label="Date", y_label="% return since start of period"
+    )
+    st.caption(
+        "The portfolio line uses time-weighted returns, so money added by later "
+        "purchases is not counted as gain. Nifty 50 and Nifty 500 are NSE price "
+        "indices, which leave out dividends."
+    )
+
+    st.subheader("Returns over recent periods")
+    returns = pd.DataFrame(
+        [
+            {"Line": line.name, "Type": line.kind.capitalize(), **line.returns}
+            for line in performance.trailing_returns
+        ]
+    )
+    periods = list(performance.trailing_returns[0].returns)
+    show_table(
+        returns,
+        hide_index=True,
+        column_config={label: PERCENT for label in periods},
+    )
+    st.caption(
+        "A holding's return is its own price or NAV change, whether or not it was "
+        "held for the whole period. Blank means the history is shorter."
+    )
 
 
 def render_health(health: schemas.HealthReport) -> None:

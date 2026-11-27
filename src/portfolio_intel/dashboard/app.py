@@ -16,6 +16,7 @@ from portfolio_intel.dashboard.pages import (
     render_chat,
     render_health,
     render_overview,
+    render_performance,
     render_reallocation,
     render_risk,
     render_what_if,
@@ -96,18 +97,30 @@ def main() -> None:
         return
 
     st.header(f"{report.name} (as of {report.as_of:%d %b %Y})")
-    tabs = st.tabs(["Overview", "Health", "Risk", "Reallocation", "What-if", "Chat"])
+    tabs = st.tabs(
+        [
+            "Overview",
+            "Performance",
+            "Health",
+            "Risk",
+            "Reallocation",
+            "What-if",
+            "Chat",
+        ]
+    )
     with tabs[0]:
         render_overview(report)
     with tabs[1]:
-        render_health(client.health(portfolio_id))
+        render_performance(client.performance(portfolio_id))
     with tabs[2]:
-        render_risk(client.risk(portfolio_id))
+        render_health(client.health(portfolio_id))
     with tabs[3]:
-        render_reallocation(client.reallocation(portfolio_id))
+        render_risk(client.risk(portfolio_id))
     with tabs[4]:
-        render_what_if(client, portfolio_id, report)
+        render_reallocation(client.reallocation(portfolio_id))
     with tabs[5]:
+        render_what_if(client, portfolio_id, report)
+    with tabs[6]:
         render_chat(client, portfolio_id, available=status.chat_available)
 
 

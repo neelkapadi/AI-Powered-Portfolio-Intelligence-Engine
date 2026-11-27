@@ -15,6 +15,7 @@ For each portfolio it answers:
 
 | Question | How | Example (sample portfolio `overlapping_funds`) |
 | --- | --- | --- |
+| How has it done against the market? | Time-weighted growth since the first purchase beside Nifty 50 and Nifty 500; beta, alpha, capture ratios; returns over a week, month, 3 months, year and 3 years per holding | Sample `balanced`: +224% since May 2019, against +123% for the Nifty 50 |
 | How healthy is it? | Explainable 0-100 score from 14 criteria | 37 out of 100, "At risk" |
 | What is hidden in it? | Look-through of funds, sector weights, holdings that move together | ICICIBANK is 27.2% of the money after looking through funds; 7 holdings behave like 2 bets |
 | How bad could next month be? | HAR volatility forecast and filtered historical simulation | About 7.5% (Rs 69,500) in a bad month (1 in 20) |
@@ -413,6 +414,7 @@ http://127.0.0.1:8000, with interactive documentation at `/docs`.
 | `POST /portfolios` | Upload a portfolio CSV; returns an id |
 | `POST /portfolios/samples/{name}` | Analyse a sample portfolio (`GET /samples` lists them) |
 | `GET /portfolios/{id}` | Valuation, returns, benchmarks, holdings, look-through, sectors |
+| `GET /portfolios/{id}/performance` | Daily growth beside Nifty 50 and Nifty 500; recent-period returns of the portfolio, benchmarks and each holding |
 | `GET /portfolios/{id}/health` | Health score, components, insights, summary |
 | `GET /portfolios/{id}/risk` | Forecast volatility, simulated loss, stress tests |
 | `GET /portfolios/{id}/reallocation` | Current weights and four risk-based reweightings |
@@ -445,8 +447,11 @@ uv run streamlit run src/portfolio_intel/dashboard/app.py
 It opens at http://localhost:8501. Choose a sample portfolio or upload a CSV
 in the sidebar; tabs show the overview (value, returns, holdings with their
 share of money and of risk, true exposure and sectors after looking through
-funds), health score and insights, risk and stress tests, the reallocation
-comparison, a what-if and chat.
+funds), performance (growth beside Nifty 50 and Nifty 500 over a chosen
+period, every line restarting at 0% so they compare fairly, and returns over
+recent periods for the portfolio and each holding), health score and
+insights, risk and stress tests, the reallocation comparison, a what-if and
+chat.
 
 The dashboard talks only to the API (`PORTFOLIO_API_URL`, default
 http://127.0.0.1:8000), exactly as an app such as Arihant Plus would, and

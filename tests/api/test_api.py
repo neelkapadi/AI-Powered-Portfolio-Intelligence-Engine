@@ -139,6 +139,21 @@ def test_every_view_of_a_sample_is_served(client: TestClient) -> None:
     assert [a["method"] for a in reallocation["allocations"]][0] == "Current weights"
 
 
+def test_performance_compares_growth_with_both_benchmarks(client: TestClient) -> None:
+    portfolio_id = client.post("/portfolios/samples/demo").json()["id"]
+
+    body = client.get(f"/portfolios/{portfolio_id}/performance").json()
+
+    assert set(body["growth"]) == {"Portfolio", "Nifty 50", "Nifty 500"}
+    # Every line is worth one rupee on the first day.
+    assert [line[0] for line in body["growth"].values()] == [1.0, 1.0, 1.0]
+    assert all(len(line) == len(body["dates"]) for line in body["growth"].values())
+    kinds = [line["kind"] for line in body["trailing_returns"]]
+    assert kinds == ["portfolio", "benchmark", "benchmark", "holding", "holding"]
+    holding_names = {line["name"] for line in body["trailing_returns"][3:]}
+    assert holding_names == {"ABC", "UTI Nifty 50 Index Fund"}
+
+
 def test_what_if_moves_the_requested_share(client: TestClient) -> None:
     portfolio_id = client.post("/portfolios/samples/demo").json()["id"]
 
