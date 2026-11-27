@@ -1,254 +1,247 @@
 # Engineering Standards
 
-This file is the complete engineering baseline for this repository. It applies equally to human-written and AI-assisted code. Every contribution must use the same formatting, naming, structure, comments and testing conventions. Personal style must not introduce a competing convention.
+How code in this repository is written, checked and reviewed. The same rules
+apply whether a person or an AI assistant writes the code: one style for
+formatting, naming, comments, structure and tests.
 
-MUST means required. SHOULD means the default, with exceptions explained in the pull request. Tool configuration enforces mechanical rules; review enforces design and behavior. This file alone does not enforce either.
+**MUST** is a requirement. **SHOULD** is the default; a pull request that
+departs from it says why. Ruff, Pyright and pytest enforce the mechanical
+rules; review enforces design and behavior.
 
-## 1. Simplicity comes first
+## 1. Keep it simple
 
-For every solution, function and important logic block, ask: **What is the simplest correct way to solve this requirement?**
+Before writing a function or module, ask what the simplest correct solution is.
 
-- MUST choose the smallest clear solution that fully handles the requirement, including necessary security and failure cases.
-- When a solution accumulates patches, conditions or helpers, MUST reconsider the problem from first principles before adding more. This is a design check, not a requirement to rewrite working code.
-- MUST prefer obvious steps and readable control flow over clever expressions, compressed code or speculative flexibility.
-- MUST NOT add a framework, abstraction, class, configuration option or dependency without a current, explainable need.
-- MUST NOT confuse fewer lines with simplicity. Several explicit steps are better than one difficult expression.
-- MUST keep each function and module focused on one responsibility. Extract a helper when it names a meaningful operation, not merely to hide a few lines.
-- SHOULD use functions first and composition when needed. Use classes for meaningful state, invariants or lifecycle; not to collect unrelated static functions.
-- MUST keep each business rule in one owning module. Share real concepts, not just similar-looking syntax.
-- MUST remove dead code, unused imports and commented-out implementations. Git preserves history.
-- MUST preserve necessary correctness even when the domain is complex. Isolate unavoidable complexity behind a clear contract instead of pretending it does not exist.
+- MUST pick the smallest clear design that fully meets the requirement,
+  including its failure cases.
+- When fixes pile up as extra conditions and helpers, MUST step back and
+  rethink the design before adding more.
+- MUST prefer plain, step-by-step code over clever one-liners. Fewer lines is
+  not the goal; being easy to follow is.
+- MUST NOT add a framework, class, configuration option or dependency without
+  a present need that can be explained.
+- MUST give each function and module one job. Extract a helper only when it
+  names a real operation.
+- SHOULD write functions first. Use a class when it holds state or an
+  invariant worth protecting, not to group unrelated functions.
+- MUST keep each rule in one place: the module that owns it.
+- MUST delete dead code, unused imports and commented-out code. Git keeps the
+  history.
+- When a problem is genuinely complex (statistics, finance), MUST keep the
+  complexity behind a clear interface rather than hide or skip it.
 
+Python's own guidance, PEP 20, sums up the spirit: readability counts,
+explicit beats implicit, errors should not pass silently, and a design that
+is hard to explain is probably a bad one.
 
+## 2. Comments explain the flow
 
-### The Zen of Python in practice
+Reading only the comments of a function should tell a reader what its main
+steps do.
 
-PEP 20 contains 19 written principles. Apply all of them through these project interpretations:
+- MUST put a short comment above each important block whose purpose is not
+  obvious: validation, a decision, a transformation, a call to an outside
+  service, recovery from a failure.
+- Comments MUST be one short sentence, two at most, about the purpose or the
+  rule, not a restatement of the code.
+- MUST explain *why* when the reason would surprise a reader.
+- MUST update or delete a comment when the code it describes changes.
+- If code needs a long comment, MUST first try to make the code simpler.
+- No comments on obvious lines, decorative banners, personal notes or
+  numbered steps.
+- Public functions and classes MUST have a short docstring stating their
+  contract. Use Google-style `Args`, `Returns` and `Raises` sections only when
+  they add something the names and types do not.
+- A TODO MUST describe the work and link to an issue.
 
-1. Make code coherent and pleasant to read.
-2. Make dependencies, configuration and side effects explicit.
-3. Prefer the simplest sufficient solution.
-4. Give unavoidable complexity a clear structure.
-5. Keep nesting and module hierarchies shallow.
-6. Use whitespace and distinct steps to aid reading.
-7. Prioritize readability.
-8. Do not bypass conventions for convenient special cases.
-9. Allow a documented exception when it improves correctness or clarity.
-10. Never hide failures accidentally.
-11. Suppress only an expected, explicitly handled failure.
-12. Resolve consequential ambiguity before guessing.
-13. Use one established approach for recurring problems.
-14. Make that approach discoverable through clear interfaces and examples.
-15. Deliver bounded, useful improvements promptly.
-16. Delay a change when material uncertainty makes it premature.
-17. Simplify a design that is difficult to explain.
-18. Prefer explainable designs, then verify that they work.
-19. Use meaningful namespaces to separate responsibilities.
-
-These are interpretations, not verbatim quotations. Do not add `import this` to application code.
-
-## 2. Comments must explain the flow
-
-A reader should be able to read the comments in order and understand what each important logic block does.
-
-- MUST put a short, plain-English comment above each important block whose purpose is not immediately clear. Cover validation, consequential decisions, transformations, external operations and recovery where useful.
-- Comments MUST describe the purpose or rule in one short sentence, normally one line. Add a second sentence only when a constraint needs it.
-- MUST explain why when the reason is surprising. Do not merely translate syntax into English.
-- MUST keep comments aligned with the code. Update or remove them when behavior changes.
-- MUST simplify confusing code before adding a long explanation. Comments do not excuse a complicated design.
-- Do not comment every assignment, import or obvious return. Do not use decorative banners, personal notes or numbered step labels that become stale.
-- Public interfaces MUST have a short docstring describing their contract. Use Google-style `Args`, `Returns` and `Raises` sections only when they add information beyond names and types.
-- Internal helpers need a docstring only when their contract is not obvious.
-- TODO comments MUST describe actionable work and link to its tracked issue.
-
-Example of the required tone and structure:
+Example of the expected style:
 
 ```python
-from decimal import Decimal
-
-
-def calculate_billed_total(
-    amounts: list[Decimal],
-    *,
-    expected_count: int,
+def portfolio_value(
+    quantities: dict[str, Decimal], prices: dict[str, Decimal]
 ) -> Decimal:
-    """Total validated, finite amounts in one currency without rounding."""
-    # Reject incomplete input so missing charges are not reported as zero.
-    if len(amounts) != expected_count:
-        raise ValueError("The number of charges does not match the expected count.")
+    """Market value of the holdings at the given prices, in rupees."""
+    # A holding without a price would silently count as zero, so refuse it.
+    missing = sorted(set(quantities) - set(prices))
+    if missing:
+        raise ValueError(f"No price for: {missing}")
 
-    # Preserve decimal precision, including any credits in the source.
-    return sum(amounts, start=Decimal("0"))
+    return sum(
+        (quantity * prices[symbol] for symbol, quantity in quantities.items()),
+        start=Decimal("0"),
+    )
 ```
 
-The example assumes amounts were already validated at the input boundary. Do not copy its shape into unrelated functions; follow its clarity.
+## 3. Formatting and imports
 
-## 3. Consistent formatting and imports
+Ruff formats the code and sorts the imports; its output ends any argument.
 
+| Item | Standard |
+| --- | --- |
+| Files | UTF-8, LF line endings, final newline |
+| Indentation | Four spaces |
+| Line length | 88 characters; long URLs may exceed it |
+| Strings | Double quotes; triple double quotes for docstrings |
+| Imports | Standard library, then third-party, then `portfolio_intel`; absolute imports |
 
-
-### Python
-
-Ruff is the sole formatter and import sorter. Its output settles formatting disagreements.
-
-
-| Item                    | Standard                                                                      |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| Encoding / line endings | UTF-8, LF, final newline                                                      |
-| Indentation             | Four spaces; no tabs                                                          |
-| Line width              | Ruff target: 88 characters; readable wrapping; indivisible URLs may exceed it |
-| Quotes                  | Double quotes under Ruff formatting; triple double quotes for docstrings      |
-| Layout                  | Ruff controls whitespace, wrapping and trailing commas                        |
-| Imports                 | Standard library, third-party, then first-party; sorted by Ruff               |
-| Package imports         | Absolute imports within the application package                               |
-
-
-- MUST NOT use wildcard imports or modify `sys.path` to fix packaging.
-- MUST put imports at module level by default. Local imports require a specific reason, such as an optional dependency.
-- MUST avoid network calls, file writes, configuration loading and client creation during module import.
-- MUST resolve circular imports by correcting dependencies. Avoid invented import aliases; conventional library aliases are acceptable.
-- Initial Ruff lint selection: `E4`, `E7`, `E9`, `F`, `I`, `B`, `UP`, `SIM`, `N`. These are repository choices, not Ruff defaults. Set the target Python version to the declared runtime.
-- Additional lint rules require a deliberate configuration change. Do not enable all rules indiscriminately or combine conflicting formatters.
-
-
-
-### TypeScript / React, when introduced
-
-MUST use Prettier, ESLint, strict TypeScript and Vitest. Prettier: two spaces, print width 88, semicolons, double quotes, trailing commas `all`, arrow parentheses `always`, LF. Commit configuration before implementation. Follow language-specific idioms consistently.
+- MUST NOT use wildcard imports or edit `sys.path`.
+- Imports go at the top of the module. An import inside a function needs a
+  reason, such as an optional dependency.
+- Importing a module MUST NOT download data, write files, read configuration
+  or create clients.
+- MUST fix a circular import by fixing the dependency, not by working around it.
+- Lint rules: `E4`, `E7`, `E9`, `F`, `I`, `B`, `UP`, `SIM`, `N`, with the
+  target set to the project's Python version. Adding rules is a deliberate
+  change to `pyproject.toml`.
 
 ## 4. Naming
 
-Use English identifiers, descriptive domain terms and one vocabulary for each concept.
+English names, chosen from the domain, with one word per concept.
 
+| Item | Style | Example |
+| --- | --- | --- |
+| Variables, functions, parameters | `snake_case` | `market_value_inr` |
+| Classes | `PascalCase` | `BenchmarkComparison` |
+| Constants | `UPPER_SNAKE_CASE` | `TRADING_DAYS_PER_YEAR` |
+| Modules | `snake_case.py` | `look_through.py` |
+| Booleans | `is_`, `has_`, `can_` | `is_disclosed` |
+| Exceptions | ending in `Error` | `MissingHistoryError` |
 
-| Item                             | Python                                | TypeScript / React                          |
-| -------------------------------- | ------------------------------------- | ------------------------------------------- |
-| Variables, parameters, functions | `snake_case`                          | `camelCase`                                 |
-| Classes, types, components       | `PascalCase`                          | `PascalCase`                                |
-| Fixed module-level constants     | `UPPER_SNAKE_CASE`                    | `UPPER_SNAKE_CASE`                          |
-| Files                            | `snake_case.py`                       | `camelCase.ts`; components `PascalCase.tsx` |
-| Booleans                         | `is_valid`, `has_access`, `can_retry` | `isValid`, `hasAccess`, `canRetry`          |
-| Exceptions                       | Specific name ending in `Error`       | Specific name ending in `Error`             |
-
-
-- Functions MUST name an action: `validate_record`, `fetch_export`, `calculate_total`.
-- Use plural names for collections and singular names for individual values.
-- Include units where ambiguous: `timeout_seconds`, `size_bytes`. Keep currency and cost basis explicit in financial interfaces.
-- Avoid `data`, `obj`, `temp`, `helper` and `manager` when a more precise name exists.
-- Limit single-letter names to short conventional mathematical contexts. Do not shadow built-ins such as `list`, `id` or `type`.
-- Do not use author names, AI labels or suffixes such as `_new` in ordinary identifiers. Deliberately versioned public contracts are an exception.
-
-
+- Functions are named for what they do: `parse_bhavcopy`, `compare_with_benchmark`.
+- Collections take plural names; single items take singular names.
+- MUST include units or currency where they could be unclear: `timeout_seconds`,
+  `price_paise`, `cost_basis_inr`.
+- Avoid vague names (`data`, `obj`, `temp`, `helper`, `manager`) when a
+  precise one exists, and do not shadow built-ins such as `list` or `type`.
+- No author names, AI labels or `_new` suffixes in names.
 
 ## 5. Functions, types and boundaries
 
-- MUST annotate Python parameters and returns, including `-> None`. Use modern syntax supported by the declared runtime.
-- MUST use Pyright strict checking for first-party code. Avoid `Any`; validate and narrow external values. A type cast does not validate data at runtime.
-- MUST give functions a consistent return contract. Use `None` for documented absence, not to disguise failure.
-- SHOULD use keyword-only arguments for easily confused options, especially booleans or several values with the same type.
-- MUST NOT use mutable default arguments, hidden global state or unexpected mutation of inputs.
-- SHOULD use guard clauses and explicit loops instead of deep nesting and dense comprehensions. Do not add side effects to comprehensions.
-- Separate external I/O, validation, business rules and output formatting when they have distinct responsibilities.
-- Pass external clients at the boundary so logic can be tested. Do not add a dependency-injection framework for simple construction.
-- Use dataclasses for meaningful internal records and validated models at untrusted boundaries where needed. Avoid growing implicit contracts inside arbitrary dictionaries.
-- MUST manage resources with context managers or equivalent lifecycle handling.
-- Use async only for a demonstrated concurrency need. Do not block an event loop.
-- Function/file length is a review signal, not an arbitrary limit. Split by responsibility; do not fragment a readable operation to satisfy a line count.
-- MUST NOT create catch-all `utils.py` modules. Shared modules need a specific purpose.
-
-
+- MUST annotate every parameter and return value, including `-> None`.
+- MUST pass Pyright in strict mode. Avoid `Any`; check values from files and
+  web services before using them. A cast does not check anything.
+- A function MUST always return the same kind of result. `None` means a
+  documented absence, never a hidden failure.
+- SHOULD make options that are easy to mix up (several flags or numbers of
+  the same type) keyword-only.
+- MUST NOT use mutable default arguments, hidden global state, or change an
+  argument the caller did not expect to change.
+- SHOULD prefer early returns and plain loops over deep nesting and long
+  comprehensions; comprehensions have no side effects.
+- Keep downloading, validation, calculation and presentation in separate
+  functions when they are separate concerns.
+- Pass HTTP clients and models in as arguments, so tests can use fakes.
+- Use dataclasses for internal records and Pydantic models at the API
+  boundary, rather than loosely shaped dictionaries.
+- MUST close files, sessions and other resources with context managers.
+- Use async only where concurrency is actually needed.
+- Length is a hint, not a limit: split a function when it does two things.
+- MUST NOT create a catch-all `utils.py`; every module has a specific purpose.
 
 ## 6. Errors and logging
 
-- MUST validate untrusted input at boundaries. Do not use `assert` for runtime input validation.
-- Catch specific exceptions only to recover, translate or add useful context. Preserve the cause using `raise ... from exc` when translating.
-- No bare `except`, silent `pass` or blanket catch-and-continue. Broad catches are limited to a process/job boundary that safely records failure and terminates or marks the job failed.
-- MUST distinguish absent data, zero values, denied access and unavailable services.
-- Python modules MUST use `logging.getLogger(__name__)` and parameterized log messages. Library code must not configure global logging or print diagnostics.
-- Log failures at the responsible boundary, avoiding duplicate reports at every layer. Include safe operation identifiers.
-- MUST NOT expose credentials, authorization headers, signed URLs, raw sensitive payloads or unnecessary personal data. Sanitize provider errors before displaying them when necessary.
-- External calls MUST have bounded timeouts/retries. Retry transient failures only; honor throttling and account for SDK retries before adding another layer.
-- Side-effecting retries MUST be safe against repeat execution. Authorization errors are not transient failures.
-
-
+- MUST validate everything that comes from outside (uploaded CSVs, downloaded
+  files, API requests) where it enters. Do not use `assert` for this.
+- Catch a specific exception only to recover from it, translate it or add
+  context, and keep the cause with `raise ... from exc`.
+- No bare `except`, no silent `pass`, no catch-everything-and-continue. A
+  broad catch is allowed only at the outermost layer, which reports the
+  failure.
+- MUST keep "no data", "zero", "not allowed" and "service unavailable"
+  distinguishable.
+- Modules log with `logging.getLogger(__name__)` and `%`-style arguments.
+  Library code never configures logging or prints.
+- Log a failure once, where it is handled.
+- MUST NOT log or display API keys, authorization headers or personal data.
+- Every network call MUST have a timeout and a bounded number of retries.
+  Retry only temporary failures, respect rate limits, and never retry an
+  authorization error.
 
 ## 7. Security and data integrity
 
-- Use minimum permissions and read-only access where sufficient. Separate setup privileges from runtime privileges.
-- Never commit secrets or real customer data in source, fixtures or example configuration. Use supported credential providers and secret stores.
-- Validate required configuration at startup. Never silently switch identity, tenant, environment or scope.
-- Keep authentication separate from authorization. Enforce access at the server before exposing protected operations or data.
-- Use parameterized SQL, safe subprocess arguments and validated file paths. Do not interpolate untrusted values into executable commands.
-- Preserve original source data, identifiers and revision lineage when audit/reprocessing is required.
-- Financial calculations MUST use decimal-safe representations with explicit precision and rounding. Never convert through binary float. Keep currencies and cost bases separate.
-- Use timezone-aware instants, normally UTC. Preserve provider billing-date semantics. Do not invent freshness or finality.
-- Validate source schemas and report incomplete input. Reprocessing must not double-count; identical legitimate source rows must not be removed without a valid identity rule.
-- Add tenant isolation, audit, migration, recovery and deployment controls before the relevant component handles production data. Applicable controls need tests; this baseline is not a certification.
+- Use the least access that works; read-only where possible.
+- MUST NOT commit secrets or real investor data. Keys such as
+  `GROQ_API_KEY` come from the environment.
+- Check required configuration at startup and fail clearly if it is missing.
+- Use safe subprocess arguments and validated file paths; never build
+  commands from user input.
+- Keep original source files and identifiers so any result can be traced back
+  to the data it came from.
+- Money MUST be calculated in `Decimal` with explicit precision and rounding,
+  never through binary float (see 11.1 for statistics).
+- Real instants MUST be timezone-aware, normally UTC (see 11.3 for trading
+  dates). Do not claim data is fresher or more final than it is.
+- MUST check that source files have the expected columns and report
+  incomplete data. Reprocessing MUST NOT double-count, and genuinely
+  identical rows MUST NOT be dropped without a rule that says why.
+- The API has no authentication and is for local use. Before it serves more
+  than one machine it needs authentication, access control and rate limits.
 
-
-
-## 8. Testing standards
-
-
+## 8. Testing
 
 ### All tests
 
-- Behavior changes MUST include tests proportionate to risk. Reproducible bugs need regression tests. Mechanical formatting and documentation changes do not need artificial tests.
-- Test observable behavior and contracts, not private layouts or incidental call sequences.
-- Use Arrange, Act, Assert in order, separated by blank lines. One scenario per test; related assertions may verify that scenario together.
-- Use descriptive names such as `test_missing_subscription_raises_configuration_error`.
-- Tests MUST be deterministic, independent of order and isolated from live credentials and developer-specific state. Control time/randomness where relevant; avoid arbitrary sleeps.
-- Use minimal synthetic fixtures. Never commit real billing data or credentials.
-- Cover relevant success, boundary and failure cases: missing/empty/malformed input, denied access, transient errors and repeated execution where applicable.
-- Expected results MUST be independently understandable. Do not compute them using the production algorithm under test.
+- A change in behavior MUST come with tests in proportion to its risk. A
+  fixed bug gets a test that would have caught it. Formatting and
+  documentation changes need no tests.
+- Test what a function promises, not how it does it.
+- Arrange, act, assert, separated by blank lines; one scenario per test.
+- Name tests for the scenario: `test_missing_nav_raises_format_error`.
+- Tests MUST be deterministic and independent of order, the network, real
+  credentials and the developer's machine. Fix random seeds and dates; no
+  sleeps.
+- Use small synthetic data. Never commit real holdings or keys.
+- Cover success, edge and failure cases: empty, missing and malformed input,
+  unavailable services, and running twice where it matters.
+- Expected values MUST be worked out independently, not with the code under
+  test.
 
+### Python tests
 
+- pytest, with `test_*.py` files and plain `test_*` functions.
+- `pytest.mark.parametrize` for one behavior over several inputs;
+  `pytest.raises` for an expected exception.
+- Small, function-scoped fixtures requested explicitly; `tmp_path` and
+  `monkeypatch` where needed; no broad autouse fixtures.
+- Fake the outside world (HTTP, the language model), not the logic. A small
+  fake class is better than a chain of mocks.
 
-### Python unit tests
+### Live checks
 
-- Use pytest, `test_*.py` files and `test_*` functions. Prefer plain test functions.
-- Use `pytest.mark.parametrize` for one behavior across several cases and `pytest.raises` for a specific expected exception.
-- Fixtures SHOULD be small, explicitly requested and function-scoped. Use `tmp_path` and `monkeypatch`; avoid hidden shared state and broad autouse fixtures.
-- Mock external boundaries, not core logic. Prefer realistic small fakes to chains of mocks. Use interface-constrained mocks when appropriate.
-
-
-
-### Integration and end-to-end tests
-
-- Register explicit integration/end-to-end markers. Isolate runs and clean up resources created by tests.
-- Default local/PR tests MUST not require cloud credentials or create paid resources. Live tests need explicit opt-in and scoped configuration. Missing prerequisites are not passing evidence.
-- Integration tests verify actual boundaries, including serialization, database behavior and provider contracts.
-- Add a small set of critical end-to-end journeys when those journeys exist. Frontend tests SHOULD exercise user-visible behavior and accessibility, not rely only on snapshots.
-- Record offline and live results separately. Mocked tests do not prove a live pipeline works.
-- Review important branch/failure coverage. Do not use an arbitrary universal coverage percentage as a substitute for quality.
-
-
+- Tests that call NSE, mfapi.in, AMFI or Groq carry the `integration` marker
+  and run only when asked for (`-m integration`). The default run needs no
+  network or keys.
+- A skipped live check is not a passing one. Report offline and live results
+  separately.
 
 ## 9. Automated checks and dependencies
 
-- Declare supported runtimes, commit dependency locks and use reproducible installation in CI.
-- Use shared committed tool settings and matching local/CI tool versions. Editors must not introduce conflicting formatting.
-- Required Python checks: `ruff format --check .`, `ruff check .`, `pyright`, and the configured pytest suite, run from the project environment.
-- Configure Pyright strict mode and pytest strict markers/config handling. Include first-party source and tests; explicitly exclude generated/vendor/build outputs.
-- Run relevant integration checks for changed boundaries. Never claim an unrun check passed.
-- When frontend exists, require Prettier verification, ESLint, TypeScript checking and Vitest.
-- Add suitable secret/dependency checks to CI. Triage findings; accepted exceptions require rationale, owner and expiry. Give workflows minimum permissions and pin third-party actions to reviewed immutable revisions.
-- Suppressions MUST be narrow, identify the rule and explain the reason. Do not disable checks wholesale or hide first-party errors behind third-party typing exceptions.
-- Review unsafe automatic fixes. Tool configuration changes must not silently weaken the baseline.
-
-
+- The Python version is declared in `pyproject.toml`, dependencies are locked
+  in `uv.lock`, and CI installs with `uv sync --locked`.
+- Required checks, locally and in CI: `ruff format --check .`, `ruff check .`,
+  `pyright` and `pytest`.
+- Pyright runs in strict mode over `src` and `tests`; pytest uses strict
+  markers and configuration. Notebooks, data and build outputs are excluded.
+- Never claim a check passed without running it.
+- CI has minimal permissions, and third-party actions are pinned to a commit.
+- A suppression MUST be narrow, name the rule and give the reason. Never
+  disable a check wholesale.
+- Review automatic fixes before accepting them, and never weaken a tool
+  setting without saying so.
 
 ## 10. Review and completion
 
-- Follow requirement -> issue -> feature branch -> PR -> main. PRs state the problem, behavior, acceptance criteria and validation.
-- Keep changes focused. Separate unrelated cleanup and large mechanical edits from behavior changes.
-- Review simplicity first, then correctness, comments, naming, contracts, tests, security, compatibility and documentation. AI-assisted code receives identical scrutiny.
-- Protect main with required PRs/checks where supported. Use independent review when available. Solo self-review must be deliberate and identified honestly.
-- Resolve material findings before merge. Do not bypass failing checks to preserve a schedule.
-- Document justified changes to this baseline. Do not create competing styles through silent exceptions.
-- Done means acceptance met, applicable checks passed, failure cases tested, documentation updated, review complete and PR merged. A demo or pushed branch alone is not done.
-
-
+- Work flows from an issue, to a branch, to a pull request, to `main`. A pull
+  request states the problem, the new behavior and how it was validated.
+- Keep each pull request to one change; separate cleanups from behavior
+  changes.
+- Review in this order: simplicity, correctness, comments and names,
+  contracts, tests, security, documentation. AI-written code gets the same
+  review.
+- `main` changes only through pull requests with passing checks. Self-review
+  is stated as such.
+- Done means: the requirement is met, checks pass, failure cases are tested,
+  documentation is updated and the pull request is merged.
 
 ## 11. Project exceptions
 
