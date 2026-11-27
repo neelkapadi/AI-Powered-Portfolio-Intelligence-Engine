@@ -23,8 +23,8 @@ Work is delivered in parts, one pull request per part.
 | 4c | Portfolio-level volatility forecast in the report | Done |
 | 5 | Risk simulation, VaR backtest and stress tests ([notebook](notebooks/04_risk_simulation.ipynb)) | Done |
 | 6 | Risk-based portfolio optimization ([notebook](notebooks/05_portfolio_optimization.ipynb)) | Done |
-| 7 | Health score and insights ([notebook](notebooks/06_health_score.ipynb)) | In review |
-| 8 | Conversational agent | Planned |
+| 7 | Health score and insights ([notebook](notebooks/06_health_score.ipynb)) | Done |
+| 8 | Chat agent ([notebook](notebooks/07_chat_agent.ipynb)) | In review |
 | 9a | Web API | In review |
 | 9b | Dashboard | In review |
 | 9c | Docker, final documentation and demo | Planned |
@@ -271,6 +271,32 @@ setx GROQ_API_KEY "your-key-here"
 
 `GROQ_MODEL` optionally selects another Groq model. `uv run pytest -m integration`
 includes a live Groq check, skipped when no key is set.
+
+## Chat agent
+
+`uv run python -m portfolio_intel.chat sample_portfolios/overlapping_funds.csv`
+opens a chat about one portfolio (needs `GROQ_API_KEY`).
+
+- **A plain tool-calling loop** on the Groq client, with no agent framework:
+  the model chooses among nine tools that read the analytics (overview,
+  insights, holdings, performance, exposure to a stock or sector, risk,
+  reallocation, metric definitions) and a what-if that re-scores moved weights
+  with the Part 6 code. Tools return numbers already formatted, so the model
+  copies rather than computes.
+- **Guard rails:** every number in an answer must appear in a tool result or
+  the question (one correction round, then the answer is withheld); price
+  predictions, new securities, share quantities, tax and unrelated questions
+  get a fixed refusal; at most six tool rounds per question; the last four
+  questions and answers are kept as context.
+- **Live evaluation** (`uv run python -m portfolio_intel.chat.evaluation`):
+  25 cases with expected figures written out by hand. First run 21 of 25,
+  second run 19 of 25; all out-of-scope questions were declined and no
+  invented number reached the user. The main remaining risk is a correct
+  number given the wrong meaning (for example a share of money described as a
+  share of risk), which led to clearer tool labels and prompt rules; those
+  last fixes are tested offline but not yet re-evaluated live.
+  [notebooks/07_chat_agent.ipynb](notebooks/07_chat_agent.ipynb) shows every
+  answer and failure.
 
 ## Web API
 
