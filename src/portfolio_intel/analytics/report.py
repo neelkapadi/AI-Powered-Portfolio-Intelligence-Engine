@@ -37,6 +37,11 @@ from portfolio_intel.forecasting.portfolio_forecast import (
     VolatilityForecast,
     forecast_portfolio,
 )
+from portfolio_intel.optimization.limits import sector_exposure_matrix
+from portfolio_intel.optimization.suggestions import (
+    ReallocationSuggestions,
+    suggest_allocations,
+)
 from portfolio_intel.portfolio import AssetType, Lot
 from portfolio_intel.simulation.historical import (
     InsufficientSimulationHistoryError,
@@ -89,6 +94,8 @@ class PortfolioAnalytics:
         tail_risk: Simulated next-month VaR and CVaR (needs the forecast).
         tail_risk_doubled_volatility: The same if volatility doubled.
         stress_tests: Historical replays and hypothetical shocks.
+        reallocation: Risk-based reweighting of the same holdings (needs the
+            forecast).
     """
 
     performance: PortfolioPerformance
@@ -103,6 +110,7 @@ class PortfolioAnalytics:
     tail_risk: TailRisk | None
     tail_risk_doubled_volatility: TailRisk | None
     stress_tests: list[StressResult]
+    reallocation: ReallocationSuggestions | None
 
 
 def summarize_concentration(weights: Mapping[str, float]) -> ConcentrationSummary:
@@ -126,11 +134,11 @@ def analyze_portfolio(
     risk_free_rate: float = DEFAULT_RISK_FREE_RATE,
     volatility_models: HoldingVolatilityModels | None = None,
 ) -> PortfolioAnalytics:
-    """Run every Part 3 measure on one portfolio, plus the Part 4 forecast.
+    """Run every Part 3 measure on one portfolio, plus Parts 4 to 6 when forecasting.
 
     ``industries`` maps NSE symbols to their Nifty 500 industry; stocks outside
     that list are reported as unclassified. Without ``volatility_models`` the
-    report has no volatility forecast.
+    report has no volatility forecast, tail risk or reallocation.
     """
     performance = analyze_performance(
         lots, market_data, as_of=as_of, risk_free_rate=risk_free_rate
@@ -168,6 +176,7 @@ def analyze_portfolio(
     forecast = None
     tail = None
     tail_doubled = None
+    reallocation = None
     if volatility_models is not None:
         forecast = forecast_portfolio(
             volatility_models,
@@ -189,6 +198,21 @@ def analyze_portfolio(
             tail_doubled = simulate_tail_risk(market_data.prices, weights, doubled)
         except InsufficientSimulationHistoryError:
             tail, tail_doubled = None, None
+
+        reallocation = suggest_allocations(
+            weights,
+            market_data.prices,
+            holding_volatility=forecast.holding_volatility,
+            sector_exposures=sector_exposure_matrix(
+                list(weights),
+                fund_codes=fund_codes,
+                fund_holdings=fund_holdings,
+                isin_symbols=isin_symbols,
+                industries=industries,
+            ),
+            bets=bets,
+            as_of=as_of,
+        )
 
     look_through_sectors = sector_weights(exposure_weights, sector_labels)
     stock_sectors = [
@@ -218,4 +242,5 @@ def analyze_portfolio(
         tail_risk=tail,
         tail_risk_doubled_volatility=tail_doubled,
         stress_tests=stress,
+        reallocation=reallocation,
     )

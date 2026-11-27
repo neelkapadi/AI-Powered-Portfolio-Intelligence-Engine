@@ -1,7 +1,8 @@
 """Command-line entry point: ``python -m portfolio_intel.analytics PORTFOLIO.csv``.
 
 Prints valuation, returns, risk, benchmark comparison, concentration, fund
-look-through, independent bets and risk contribution for each portfolio. Needs
+look-through, independent bets, risk contribution, the volatility forecast, tail
+risk, stress tests and risk-based reallocation for each portfolio. Needs
 the market data built by ``python -m portfolio_intel.market_data`` and the fund
 holdings file in ``data/reference/``.
 """
@@ -31,6 +32,7 @@ from portfolio_intel.market_data.pipeline import (
     load_reference_corporate_actions,
     read_cached_table,
 )
+from portfolio_intel.optimization.suggestions import ReallocationSuggestions
 from portfolio_intel.portfolio import AssetType, load_portfolio
 
 DISCLAIMER = "Analytics for education and decision support, not investment advice."
@@ -190,10 +192,74 @@ def format_hidden_risks(analytics: PortfolioAnalytics) -> list[str]:
     return lines
 
 
+def format_reallocation(
+    suggestions: ReallocationSuggestions, market_value_inr: float
+) -> list[str]:
+    """Report lines comparing current weights with each risk-based reallocation."""
+    cap_note = ""
+    if suggestions.sector_cap > suggestions.preferred_sector_cap:
+        cap_note = (
+            f" (raised from {suggestions.preferred_sector_cap:.0%}: the current "
+            "holdings cannot spread further)"
+        )
+    lines = [
+        "",
+        "  Risk-based reallocation of the same holdings (no new securities):",
+        f"    limits: {suggestions.holding_cap:.0%} per holding, "
+        f"{suggestions.sector_cap:.0%} per sector{cap_note}",
+        f"    {'Method':<26} {'vol':>6} {'95% VaR':>8} {'top sector':>10} "
+        f"{'eff. holdings':>13} {'largest bet':>11} {'turnover':>8}",
+    ]
+    for allocation in suggestions.allocations:
+        value_at_risk = (
+            "n/a"
+            if allocation.value_at_risk_95 is None
+            else f"{allocation.value_at_risk_95:.1%}"
+        )
+        breaches = (
+            f"  breaks: {'; '.join(allocation.limit_breaches)}"
+            if allocation.limit_breaches
+            else ""
+        )
+        lines.append(
+            f"    {allocation.method:<26} {allocation.forecast_volatility:>6.1%} "
+            f"{value_at_risk:>8} {allocation.largest_sector_weight:>10.1%} "
+            f"{allocation.effective_holdings:>13.1f} "
+            f"{allocation.largest_bet_weight:>11.1%} {allocation.turnover:>8.0%}"
+            f"{breaches}"
+        )
+
+    # The three largest moves per method, in approximate rupees at today's value.
+    current = suggestions.allocations[0].weights
+    lines.append("    Largest changes (approximate, at today's value):")
+    for allocation in suggestions.allocations[1:]:
+        changes = sorted(
+            current,
+            key=lambda identifier: abs(
+                allocation.weights[identifier] - current[identifier]
+            ),
+            reverse=True,
+        )[:3]
+        moves = ", ".join(
+            f"{identifier} {allocation.weights[identifier] - current[identifier]:+.1%} "
+            f"(Rs {(allocation.weights[identifier] - current[identifier]) * market_value_inr:+,.0f})"
+            for identifier in changes
+        )
+        lines.append(f"      {allocation.method}: {moves}")
+    return lines
+
+
 def format_report(name: str, analytics: PortfolioAnalytics) -> str:
     """Plain-text summary of one portfolio's analytics."""
     lines = format_performance(name, analytics.performance)
     lines.extend(format_hidden_risks(analytics))
+    if analytics.reallocation is not None:
+        lines.extend(
+            format_reallocation(
+                analytics.reallocation,
+                float(analytics.performance.market_value_inr),
+            )
+        )
     lines.extend(["", DISCLAIMER])
     return "\n".join(lines)
 

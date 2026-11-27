@@ -21,8 +21,8 @@ Work is delivered in parts, one pull request per part.
 | 4a | Volatility forecasting: targets, features, baselines, evaluation | Done |
 | 4b | Volatility forecasting: gradient boosting, MLP, significance ([notebook](notebooks/03_volatility_forecasting.ipynb)) | Done |
 | 4c | Portfolio-level volatility forecast in the report | Done |
-| 5 | Risk simulation, VaR backtest and stress tests ([notebook](notebooks/04_risk_simulation.ipynb)) | In review |
-| 6 | Portfolio optimization | Planned |
+| 5 | Risk simulation, VaR backtest and stress tests ([notebook](notebooks/04_risk_simulation.ipynb)) | Done |
+| 6 | Risk-based portfolio optimization ([notebook](notebooks/05_portfolio_optimization.ipynb)) | In review |
 | 7 | Health score and insights | Planned |
 | 8 | Conversational agent | Planned |
 | 9 | API, dashboard and delivery | Planned |
@@ -213,6 +213,32 @@ tests**:
 Market-regime models (for example hidden Markov models) were left out: the
 independent-bets analysis and volatility forecasts already cover what they
 would add.
+
+## Risk-based optimization
+
+The portfolio report suggests how the **same holdings** could be weighted to
+spread risk better. No new securities are suggested and no return forecast is
+used (Part 2 found returns unpredictable), so every method works from the
+covariance forecast alone: HAR volatilities and last year's correlations with
+Ledoit-Wolf shrinkage.
+
+- **Methods:** inverse volatility, minimum variance, equal risk contribution
+  (risk parity) and hierarchical risk parity.
+- **Limits:** long-only, at most 20% per holding and 30% per sector after
+  looking through funds. When the holdings cannot meet 30% (concentrated_it
+  needs 40%), the lowest feasible cap is used and reported. Minimum variance
+  and equal risk contribution are optimized within the limits; the two simple
+  rules report any limit they break.
+- **Each suggestion shows** forecast volatility, simulated VaR, the largest
+  sector, effective holdings, the largest group of holdings that move
+  together, turnover and approximate rupee changes (estimates, not orders).
+- **Walk-forward check** (`uv run python -m portfolio_intel.optimization`):
+  290 monthly reallocations on the sample portfolios, 2022-2026. Every method
+  lowered realized volatility (by 8-12% on average, in about 4 of 5 months)
+  with almost the same return; equal risk contribution cut it by 9% overall
+  and 20% for concentrated_it, with 31% average turnover. Reweighting did not
+  help overlapping_funds, whose funds are one bet. Taxes and trading costs are
+  not modelled, and the check uses today's fund holdings for every date.
 
 ## Known data limitations
 
