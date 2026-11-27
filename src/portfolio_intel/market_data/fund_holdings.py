@@ -68,3 +68,9 @@ def isin_to_symbol(price_table: pd.DataFrame) -> dict[str, str]:
     """Map each ISIN in the bhavcopy to the NSE symbol it last traded under."""
     latest = price_table.sort_values("trade_date").drop_duplicates("isin", keep="last")
     return dict(zip(latest["isin"], latest["symbol"], strict=True))
+
+
+def fund_names(fund_holdings: pd.DataFrame) -> dict[str, str]:
+    """Scheme name for each scheme code in the holdings file."""
+    unique = fund_holdings.drop_duplicates("scheme_code")
+    return dict(zip(unique["scheme_code"], unique["scheme_name"], strict=True))

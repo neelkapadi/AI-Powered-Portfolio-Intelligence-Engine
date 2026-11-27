@@ -22,8 +22,8 @@ Work is delivered in parts, one pull request per part.
 | 4b | Volatility forecasting: gradient boosting, MLP, significance ([notebook](notebooks/03_volatility_forecasting.ipynb)) | Done |
 | 4c | Portfolio-level volatility forecast in the report | Done |
 | 5 | Risk simulation, VaR backtest and stress tests ([notebook](notebooks/04_risk_simulation.ipynb)) | Done |
-| 6 | Risk-based portfolio optimization ([notebook](notebooks/05_portfolio_optimization.ipynb)) | In review |
-| 7 | Health score and insights | Planned |
+| 6 | Risk-based portfolio optimization ([notebook](notebooks/05_portfolio_optimization.ipynb)) | Done |
+| 7 | Health score and insights ([notebook](notebooks/06_health_score.ipynb)) | In review |
 | 8 | Conversational agent | Planned |
 | 9 | API, dashboard and delivery | Planned |
 
@@ -239,6 +239,36 @@ Ledoit-Wolf shrinkage.
   and 20% for concentrated_it, with 31% average turnover. Reweighting did not
   help overlapping_funds, whose funds are one bet. Taxes and trading costs are
   not modelled, and the check uses today's fund holdings for every date.
+
+## Health score and insights
+
+`uv run python -m portfolio_intel.insights sample_portfolios/balanced.csv`
+prints a portfolio's health score, its insights and a plain-English summary.
+
+- **Health score (0-100):** 14 criteria in five components (diversification
+  30%, risk concentration 20%, market risk 25%, efficiency 15%, structure 10%).
+  Each criterion scores 100 at a stated "good" threshold and 0 at a "poor" one,
+  linearly in between, so every point can be explained. Rules rather than a
+  trained model, because there is no labelled data on portfolio health. The
+  sample portfolios score from 85 (balanced) to 37 (concentrated_it and
+  overlapping_funds), and the ranking holds under 2,000 random weightings.
+- **Insights:** specific findings with their numbers and a possible direction,
+  most serious first (for example "ICICIBANK is 27.2% of the portfolio after
+  looking through funds").
+- **Summary:** written by a language model on Groq's free tier
+  (`openai/gpt-oss-120b`) from the score and insights only. Every number in the
+  answer must appear in those facts, otherwise a fixed template is used. The
+  template is also used when no key is set or Groq is unavailable.
+
+To use the model, create a free key at console.groq.com and set it for your
+user (then open a new terminal):
+
+```powershell
+setx GROQ_API_KEY "your-key-here"
+```
+
+`GROQ_MODEL` optionally selects another Groq model. `uv run pytest -m integration`
+includes a live Groq check, skipped when no key is set.
 
 ## Known data limitations
 

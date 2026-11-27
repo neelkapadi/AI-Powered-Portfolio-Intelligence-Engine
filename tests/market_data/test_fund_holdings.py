@@ -6,6 +6,7 @@ import pytest
 
 from portfolio_intel.market_data.fund_holdings import (
     FundHoldingsFormatError,
+    fund_names,
     isin_to_symbol,
     load_fund_holdings,
 )
@@ -72,3 +73,16 @@ def test_isin_maps_to_the_latest_symbol_after_a_rename() -> None:
     mapping = isin_to_symbol(price_table)
 
     assert mapping == {"INE000A01011": "NEWNAME"}
+
+
+def test_fund_names_give_one_name_per_scheme(tmp_path: Path) -> None:
+    holdings_path = write_holdings(
+        tmp_path,
+        "120716,UTI Nifty 50,2026-10-31,INE040A01034,HDFC Bank,9.9500,f.xlsx\n"
+        "120716,UTI Nifty 50,2026-10-31,INE090A01021,ICICI Bank,9.3900,f.xlsx\n"
+        "118825,Mirae Large Cap,2026-10-31,INE090A01021,ICICI Bank,8.0000,g.xlsx\n",
+    )
+
+    names = fund_names(load_fund_holdings(holdings_path))
+
+    assert names == {"120716": "UTI Nifty 50", "118825": "Mirae Large Cap"}
