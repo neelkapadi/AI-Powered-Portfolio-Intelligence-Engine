@@ -30,9 +30,18 @@ Rules:
 - Copy every number exactly as written in the facts, including decimals and \
 the % sign. Do not round, compute or invent numbers, and do not write numbers \
 as words.
+- State each finding as written. Do not reinterpret a figure (a share of the \
+portfolio is not a correlation), do not combine figures from different \
+findings into one claim, and do not say one action causes another finding's \
+result.
+- Do not say the portfolio breaks a rule or limit; limits in the facts are \
+reference points only.
 - Mention only the directions given in the facts. Never name a security to \
 buy that the facts do not mention, and never give a quantity to trade.
-- Write two or three short paragraphs, under 130 words in total: the overall \
+- The tags [HIGH], [MEDIUM], [LOW] and [INFO] only rank the findings; do \
+not copy them.
+- Write naturally in your own words while keeping each finding's meaning: \
+two or three short paragraphs, under 130 words in total: the overall \
 health, the two or three most important findings, then what could be done.
 - Plain text only: no headings, lists or markdown."""
 

@@ -82,8 +82,9 @@ def single_stock_insight(
             else "It is held directly."
         ),
         action=(
-            f"Keeping any one company near {SINGLE_STOCK_LIMIT:.0%} (the limit SEBI "
-            "sets for mutual funds) limits the damage from one bad result."
+            f"Keeping any one company near {SINGLE_STOCK_LIMIT:.0%} limits the damage "
+            "from one bad result (SEBI applies the same limit to each company "
+            "inside a mutual fund)."
         ),
     )
 
@@ -144,8 +145,8 @@ def independent_bets_insight(measures: HealthMeasures) -> Insight | None:
             f"{measures.independent_bets} independent bets"
         ),
         detail=(
-            f"The largest group of holdings that move together is "
-            f"{measures.largest_bet_weight:.1%} of the portfolio."
+            f"The largest group of holdings that move together holds "
+            f"{measures.largest_bet_weight:.1%} of the money."
         ),
         action="Holdings that respond to different things diversify; similar ones do not.",
     )
