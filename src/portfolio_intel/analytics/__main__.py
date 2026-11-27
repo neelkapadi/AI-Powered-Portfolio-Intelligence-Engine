@@ -15,27 +15,15 @@ from datetime import date
 from pathlib import Path
 
 from portfolio_intel.analytics.look_through import OTHER_ASSETS, OTHER_ASSETS_NAME
-from portfolio_intel.analytics.portfolio_analysis import (
-    PortfolioPerformance,
-    build_market_data,
+from portfolio_intel.analytics.portfolio_analysis import PortfolioPerformance
+from portfolio_intel.analytics.portfolio_files import (
+    analyze_portfolio_file,
+    load_analysis_inputs,
 )
-from portfolio_intel.analytics.report import PortfolioAnalytics, analyze_portfolio
+from portfolio_intel.analytics.report import PortfolioAnalytics
 from portfolio_intel.analytics.risk import DEFAULT_RISK_FREE_RATE
-from portfolio_intel.forecasting.portfolio_forecast import fit_holding_models
-from portfolio_intel.forecasting.training_data import load_training_prices
-from portfolio_intel.market_data.fund_holdings import isin_to_symbol, load_fund_holdings
-from portfolio_intel.market_data.pipeline import (
-    DataPaths,
-    latest_fund_holdings_path,
-    load_nav_history,
-    load_nifty_500_list,
-    load_reference_corporate_actions,
-    read_cached_table,
-)
+from portfolio_intel.disclaimer import DISCLAIMER
 from portfolio_intel.optimization.suggestions import ReallocationSuggestions
-from portfolio_intel.portfolio import AssetType, load_portfolio
-
-DISCLAIMER = "Analytics for education and decision support, not investment advice."
 
 
 def format_performance(name: str, performance: PortfolioPerformance) -> list[str]:
@@ -284,46 +272,15 @@ def main(argv: Sequence[str]) -> int:
     """Analyse each portfolio file and print its report."""
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
     arguments = parse_arguments(argv)
-    paths = DataPaths(arguments.data_dir)
-    price_table = read_cached_table(paths.equity_prices_path)
-    index_table = read_cached_table(paths.index_closes_path)
-    corporate_actions = load_reference_corporate_actions(paths)
-    fund_holdings = load_fund_holdings(latest_fund_holdings_path(paths))
-    isin_symbols = isin_to_symbol(price_table)
-    nifty_500 = load_nifty_500_list(paths)
-    industries = dict(zip(nifty_500["symbol"], nifty_500["industry"], strict=True))
-    stock_prices, fund_prices = load_training_prices(
-        paths,
-        price_table=price_table,
-        corporate_actions=corporate_actions,
-        portfolio_dir=arguments.training_portfolios,
+    inputs = load_analysis_inputs(
+        arguments.data_dir, training_portfolios=arguments.training_portfolios
     )
-    volatility_models = fit_holding_models(stock_prices, fund_prices)
-
     for portfolio_path in arguments.portfolios:
-        lots = load_portfolio(portfolio_path, as_of=arguments.as_of)
-        nav_histories = {
-            lot.identifier: load_nav_history(paths, lot.identifier)
-            for lot in lots
-            if lot.asset_type is AssetType.MUTUAL_FUND
-        }
-        market_data = build_market_data(
-            lots,
-            price_table=price_table,
-            index_table=index_table,
-            corporate_actions=corporate_actions,
-            nav_histories=nav_histories,
-            as_of=arguments.as_of,
-        )
-        analytics = analyze_portfolio(
-            lots,
-            market_data,
-            fund_holdings=fund_holdings,
-            isin_symbols=isin_symbols,
-            industries=industries,
+        analytics = analyze_portfolio_file(
+            portfolio_path,
+            inputs,
             as_of=arguments.as_of,
             risk_free_rate=arguments.risk_free_rate,
-            volatility_models=volatility_models,
         )
         print(format_report(portfolio_path.stem, analytics))
         print()
