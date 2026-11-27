@@ -25,7 +25,9 @@ Work is delivered in parts, one pull request per part.
 | 6 | Risk-based portfolio optimization ([notebook](notebooks/05_portfolio_optimization.ipynb)) | Done |
 | 7 | Health score and insights ([notebook](notebooks/06_health_score.ipynb)) | In review |
 | 8 | Conversational agent | Planned |
-| 9 | API, dashboard and delivery | Planned |
+| 9a | Web API | In review |
+| 9b | Dashboard | Planned |
+| 9c | Docker, final documentation and demo | Planned |
 
 ## Data sources
 
@@ -269,6 +271,38 @@ setx GROQ_API_KEY "your-key-here"
 
 `GROQ_MODEL` optionally selects another Groq model. `uv run pytest -m integration`
 includes a live Groq check, skipped when no key is set.
+
+## Web API
+
+`uv run python -m portfolio_intel.api` loads the market data, fits the
+volatility models (about half a minute) and serves the API at
+http://127.0.0.1:8000, with interactive documentation at `/docs`.
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /portfolios` | Upload a portfolio CSV; returns an id |
+| `POST /portfolios/samples/{name}` | Analyse a sample portfolio (`GET /samples` lists them) |
+| `GET /portfolios/{id}` | Valuation, returns, benchmarks, holdings, look-through, sectors |
+| `GET /portfolios/{id}/health` | Health score, components, insights, summary |
+| `GET /portfolios/{id}/risk` | Forecast volatility, simulated loss, stress tests |
+| `GET /portfolios/{id}/reallocation` | Current weights and four risk-based reweightings |
+| `POST /portfolios/{id}/what-if` | Move weight between holdings and compare |
+| `POST /portfolios/{id}/chat` | Ask the assistant (503 without `GROQ_API_KEY`) |
+| `GET /health` | Service status and data date |
+
+- **Any NSE stock or AMFI fund** can be uploaded. Fund NAVs not yet
+  downloaded are fetched from mfapi.in on demand. A fund without a holdings
+  disclosure on file is analysed as one block, and the response and insights
+  say look-through was not possible for it.
+- **Uploads are validated**: at most 100 KB of UTF-8 CSV, every row checked,
+  and every problem that prevents analysis returned as a list (for example a
+  stock with a price jump that no split or bonus explains, such as a demerger).
+- **Money is sent as decimal strings**; weights and returns are fractions
+  (0.272 means 27.2%).
+- Each portfolio is analysed once (a few seconds) and kept in memory (at most
+  50); later requests take milliseconds.
+- **Local use only.** There is no authentication. Before serving beyond one
+  machine it needs authentication, per-user access control and rate limits.
 
 ## Known data limitations
 

@@ -175,6 +175,30 @@ def fund_overlap_insight(
     )
 
 
+def undisclosed_funds_insight(
+    analytics: PortfolioAnalytics, fund_names: Mapping[str, str]
+) -> Insight | None:
+    """Funds whose holdings are not on file, so their stocks are not counted."""
+    if not analytics.undisclosed_funds:
+        return None
+    names = ", ".join(
+        fund_names.get(code, code) for code in analytics.undisclosed_funds
+    )
+    share = sum(
+        analytics.performance.weights[code] for code in analytics.undisclosed_funds
+    )
+    return Insight(
+        category="Data",
+        severity=Severity.INFO,
+        title=f"Holdings are not on file for {names} ({share:.1%} of the portfolio)",
+        detail=(
+            "Their stocks and sectors are not included in concentration, sector "
+            "and overlap figures."
+        ),
+        action="Adding the funds' monthly portfolio disclosures completes the picture.",
+    )
+
+
 def many_holdings_insight(measures: HealthMeasures) -> Insight | None:
     """Many positions add complexity without adding much diversification."""
     if (
@@ -314,6 +338,7 @@ def find_insights(
         down_capture_insight(measures),
         tail_risk_insight(analytics, measures),
         reallocation_insight(analytics, measures),
+        undisclosed_funds_insight(analytics, fund_names),
     ]
     found = [insight for insight in candidates if insight is not None]
     return sorted(found, key=lambda insight: insight.severity, reverse=True)

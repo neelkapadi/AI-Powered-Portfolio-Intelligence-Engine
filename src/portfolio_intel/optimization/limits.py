@@ -16,17 +16,17 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linprog  # pyright: ignore[reportMissingTypeStubs, reportUnknownVariableType]
 
-from portfolio_intel.analytics.concentration import UNCLASSIFIED_SECTOR, sector_weights
+from portfolio_intel.analytics.concentration import sector_weights
 from portfolio_intel.analytics.look_through import (
-    OTHER_ASSETS,
-    OTHER_ASSETS_NAME,
+    NON_STOCK_LINES,
+    NOT_A_SECTOR,
     look_through_exposures,
 )
 
 MAXIMUM_HOLDING_WEIGHT = 0.20
 PREFERRED_SECTOR_CAP = 0.30
 SECTOR_CAP_STEP = 0.05
-UNCAPPED_SECTORS = frozenset({OTHER_ASSETS_NAME, UNCLASSIFIED_SECTOR})
+UNCAPPED_SECTORS = NOT_A_SECTOR
 # Solver answers may exceed a limit by rounding error.
 LIMIT_TOLERANCE = 1e-6
 # Reported breaches ignore excesses under 0.1 percentage point (20.04% is "20%").
@@ -62,7 +62,7 @@ def sector_exposure_matrix(
     A stock is 100% in its own industry; a fund is spread over the industries
     of the stocks it discloses.
     """
-    sector_labels = {**industries, OTHER_ASSETS: OTHER_ASSETS_NAME}
+    sector_labels = {**industries, **NON_STOCK_LINES}
     columns: dict[str, dict[str, float]] = {}
     for identifier in identifiers:
         exposures = look_through_exposures(

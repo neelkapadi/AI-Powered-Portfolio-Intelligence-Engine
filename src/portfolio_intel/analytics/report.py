@@ -9,18 +9,18 @@ import pandas as pd
 
 from portfolio_intel.analysis.correlation import correlation_clusters
 from portfolio_intel.analytics.concentration import (
-    UNCLASSIFIED_SECTOR,
     effective_number_of_holdings,
     herfindahl_index,
     sector_weights,
     top_weight,
 )
 from portfolio_intel.analytics.look_through import (
-    OTHER_ASSETS,
-    OTHER_ASSETS_NAME,
+    NON_STOCK_LINES,
+    NOT_A_SECTOR,
     StockExposure,
     fund_overlap,
     look_through_exposures,
+    undisclosed_funds,
 )
 from portfolio_intel.analytics.portfolio_analysis import (
     PortfolioMarketData,
@@ -85,6 +85,8 @@ class PortfolioAnalytics:
         holding_concentration: Concentration of the stocks and funds held.
         stock_concentration: Concentration after looking through funds.
         look_through: True exposure per stock, largest first.
+        undisclosed_funds: Funds whose holdings are not on file, so they are
+            one ``UNDISCLOSED_FUNDS`` line rather than looked through.
         sector_weights: Look-through weight per Nifty 500 industry.
         independent_bets: Holdings grouped by how closely they move together.
         risk_contributions: Share of portfolio variance from each holding.
@@ -102,6 +104,7 @@ class PortfolioAnalytics:
     holding_concentration: ConcentrationSummary
     stock_concentration: ConcentrationSummary
     look_through: list[StockExposure]
+    undisclosed_funds: list[str]
     sector_weights: dict[str, float]
     independent_bets: list[list[str]]
     risk_contributions: dict[str, float]
@@ -157,7 +160,7 @@ def analyze_portfolio(
     exposure_weights = {
         exposure.symbol: exposure.total_weight for exposure in exposures
     }
-    sector_labels = {**industries, OTHER_ASSETS: OTHER_ASSETS_NAME}
+    sector_labels = {**industries, **NON_STOCK_LINES}
 
     # Co-movement and risk use recent daily returns of the holdings themselves.
     daily_returns = (
@@ -167,9 +170,12 @@ def analyze_portfolio(
         daily_returns.corr(), minimum_correlation=INDEPENDENT_BET_CORRELATION
     )
 
+    # Overlap can only be measured between funds whose holdings are known.
+    not_on_file = undisclosed_funds(fund_codes, fund_holdings)
+    disclosed_funds = sorted(set(fund_codes) - set(not_on_file))
     overlaps = [
         FundOverlap(first, second, fund_overlap(fund_holdings, first, second))
-        for first, second in combinations(sorted(fund_codes), 2)
+        for first, second in combinations(disclosed_funds, 2)
     ]
     overlaps.sort(key=lambda pair: pair.overlap, reverse=True)
 
@@ -216,9 +222,7 @@ def analyze_portfolio(
 
     look_through_sectors = sector_weights(exposure_weights, sector_labels)
     stock_sectors = [
-        sector
-        for sector in look_through_sectors
-        if sector not in {OTHER_ASSETS_NAME, UNCLASSIFIED_SECTOR}
+        sector for sector in look_through_sectors if sector not in NOT_A_SECTOR
     ]
     stress = run_stress_tests(
         weights,
@@ -234,6 +238,7 @@ def analyze_portfolio(
         holding_concentration=summarize_concentration(weights),
         stock_concentration=summarize_concentration(exposure_weights),
         look_through=exposures,
+        undisclosed_funds=not_on_file,
         sector_weights=look_through_sectors,
         independent_bets=bets,
         risk_contributions=risk_contributions(weights, daily_returns),

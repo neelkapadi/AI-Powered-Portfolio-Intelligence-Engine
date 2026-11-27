@@ -13,15 +13,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
-from portfolio_intel.analytics.concentration import UNCLASSIFIED_SECTOR
-from portfolio_intel.analytics.look_through import OTHER_ASSETS, OTHER_ASSETS_NAME
+from portfolio_intel.analytics.look_through import NON_STOCK_LINES, NOT_A_SECTOR
 from portfolio_intel.chat.glossary import ABBREVIATIONS, GLOSSARY
-from portfolio_intel.chat.session import PortfolioSession
+from portfolio_intel.chat.session import InvalidMoveError, PortfolioSession
 from portfolio_intel.insights.rules import rupees
-from portfolio_intel.optimization.suggestions import (
-    AllocationSummary,
-    summarize_allocation,
-)
+from portfolio_intel.optimization.suggestions import AllocationSummary
 
 ToolArguments = Mapping[str, object]
 ToolResult = dict[str, object]
@@ -197,7 +193,7 @@ def get_exposure(session: PortfolioSession, arguments: ToolArguments) -> ToolRes
     stock = next(
         (e for e in analytics.look_through if e.symbol.casefold() == wanted), None
     )
-    if stock is not None and stock.symbol != OTHER_ASSETS:
+    if stock is not None and stock.symbol not in NON_STOCK_LINES:
         result: ToolResult = {
             "stock": stock.symbol,
             "share_of_money_including_funds": percent(stock.total_weight),
@@ -229,18 +225,14 @@ def get_exposure(session: PortfolioSession, arguments: ToolArguments) -> ToolRes
         }
     raise ToolArgumentError(
         f"No single stock or sector matches '{name}'. Sectors: "
-        + ", ".join(
-            s
-            for s in analytics.sector_weights
-            if s not in {OTHER_ASSETS_NAME, UNCLASSIFIED_SECTOR}
-        )
+        + ", ".join(s for s in analytics.sector_weights if s not in NOT_A_SECTOR)
     )
 
 
 def largest_exposures(session: PortfolioSession) -> ToolResult:
     """The largest stocks and sectors after looking through funds."""
     analytics = session.analytics
-    stocks = [e for e in analytics.look_through if e.symbol != OTHER_ASSETS]
+    stocks = [e for e in analytics.look_through if e.symbol not in NON_STOCK_LINES]
     return {
         "largest_stocks": {
             e.symbol: f"{percent(e.total_weight)} (direct {percent(e.direct_weight)}, "
@@ -363,31 +355,11 @@ def what_if_move(session: PortfolioSession, arguments: ToolArguments) -> ToolRes
     points = arguments.get("percentage_points")
     if isinstance(points, bool) or not isinstance(points, int | float):
         raise ToolArgumentError("'percentage_points' must be a number")
-    current = session.analytics.performance.weights
     share = float(points) / 100
-    if source == target or not 0 < share <= current[source] + 1e-9:
-        raise ToolArgumentError(
-            f"Can move between 0 and {percent(current[source])} out of "
-            f"{session.display_name(source)} into a different holding"
-        )
-
-    # Re-score both weightings with the Part 6 measures.
-    moved = dict(current)
-    moved[source] -= share
-    moved[target] += share
-    summaries = [
-        summarize_allocation(
-            label,
-            weights,
-            current_weights=current,
-            covariance=session.covariance,
-            limits=session.limits,
-            bets=session.analytics.independent_bets,
-            prices=session.prices,
-            holding_volatility=session.holding_volatility,
-        )
-        for label, weights in (("now", current), ("after", moved))
-    ]
+    try:
+        summaries = session.rescore_move(source, target, share)
+    except InvalidMoveError as exc:
+        raise ToolArgumentError(str(exc)) from exc
     value = float(session.analytics.performance.market_value_inr)
     result: ToolResult = {
         "move": f"{percent(share)} of the portfolio (about {rupees(share * value)}) "

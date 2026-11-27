@@ -7,6 +7,7 @@ current number of shares and the purchase price is per current share.
 
 import csv
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -105,26 +106,36 @@ def parse_lot(row: dict[str, str | None], *, row_number: int, as_of: date) -> Lo
     )
 
 
-def load_portfolio(csv_path: Path, *, as_of: date) -> list[Lot]:
-    """Load and validate every lot in a portfolio CSV.
+def parse_portfolio(
+    lines: Iterable[str], *, source_name: str, as_of: date
+) -> list[Lot]:
+    """Validate every lot in portfolio CSV text (one string per line).
 
     Raises:
-        PortfolioValidationError: The file is empty, lacks a column or has an
+        PortfolioValidationError: The text is empty, lacks a column or has an
             invalid row.
     """
-    with csv_path.open(newline="", encoding="utf-8") as csv_file:
-        reader = csv.DictReader(csv_file)
-        missing_columns = set(REQUIRED_COLUMNS) - set(reader.fieldnames or [])
-        if missing_columns:
-            raise PortfolioValidationError(
-                f"{csv_path.name} is missing columns: {sorted(missing_columns)}"
-            )
-        # Data rows start on line 2, after the header.
-        lots = [
-            parse_lot(row, row_number=row_number, as_of=as_of)
-            for row_number, row in enumerate(reader, start=2)
-        ]
-
+    reader = csv.DictReader(lines)
+    missing_columns = set(REQUIRED_COLUMNS) - set(reader.fieldnames or [])
+    if missing_columns:
+        raise PortfolioValidationError(
+            f"{source_name} is missing columns: {sorted(missing_columns)}"
+        )
+    # Data rows start on line 2, after the header.
+    lots = [
+        parse_lot(row, row_number=row_number, as_of=as_of)
+        for row_number, row in enumerate(reader, start=2)
+    ]
     if not lots:
-        raise PortfolioValidationError(f"{csv_path.name} has no lots")
+        raise PortfolioValidationError(f"{source_name} has no lots")
     return lots
+
+
+def load_portfolio(csv_path: Path, *, as_of: date) -> list[Lot]:
+    """Load and validate every lot in a portfolio CSV file.
+
+    Raises:
+        PortfolioValidationError: As for ``parse_portfolio``.
+    """
+    with csv_path.open(newline="", encoding="utf-8") as csv_file:
+        return parse_portfolio(csv_file, source_name=csv_path.name, as_of=as_of)
