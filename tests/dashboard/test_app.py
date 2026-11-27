@@ -50,6 +50,7 @@ def test_every_tab_renders_for_a_portfolio(api: ApiClient) -> None:
     assert app.header[0].value.startswith("demo")
     labels = [metric.label for metric in app.metric]
     assert {"Market value", "Health score", "Forecast volatility"} <= set(labels)
+    assert "Returns over recent periods" in [s.value for s in app.subheader]
     # Chat is off because the API has no language model.
     assert any("GROQ_API_KEY" in box.value for box in app.info)
 
@@ -63,6 +64,19 @@ def test_what_if_compare_shows_the_result(api: ApiClient) -> None:
 
     assert not app.exception
     assert any(text.value.startswith("Moving about Rs") for text in app.markdown)
+
+
+def test_choosing_a_shorter_period_redraws_the_performance_chart(
+    api: ApiClient,
+) -> None:
+    portfolio_id = api.load_sample("demo").id
+    app = dashboard(api, portfolio_id).run()
+
+    period = next(r for r in app.radio if r.label == "Period")
+    app = period.set_value("1 month").run()
+
+    assert not app.exception
+    assert next(r for r in app.radio if r.label == "Period").value == "1 month"
 
 
 def test_sample_button_analyses_and_shows_the_portfolio(api: ApiClient) -> None:

@@ -13,6 +13,7 @@ from portfolio_intel.analytics.benchmark import (
     compare_with_benchmark,
     primary_benchmark,
 )
+from portfolio_intel.analytics.history import growth_comparison
 from portfolio_intel.analytics.performance import (
     growth_index,
     investor_cash_flows,
@@ -68,7 +69,11 @@ class PortfolioMarketData:
 
 @dataclass(frozen=True)
 class PortfolioPerformance:
-    """Valuation, returns, risk and benchmark comparison for one portfolio."""
+    """Valuation, returns, risk and benchmark comparison for one portfolio.
+
+    ``growth_history`` is the value of one rupee in the portfolio and in each
+    benchmark on every trading day since the first purchase.
+    """
 
     as_of: date
     holdings: list[HoldingValue]
@@ -81,6 +86,7 @@ class PortfolioPerformance:
     risk: RiskSummary
     benchmarks: list[BenchmarkComparison]
     primary_benchmark: str
+    growth_history: pd.DataFrame
 
     @property
     def unrealized_gain_inr(self) -> Decimal:
@@ -210,4 +216,5 @@ def analyze_performance(
         risk=summarize_risk(daily_returns, growth, risk_free_rate=risk_free_rate),
         benchmarks=comparisons,
         primary_benchmark=primary_benchmark(comparisons).benchmark_name,
+        growth_history=growth_comparison(growth, market_data.benchmark_closes),
     )

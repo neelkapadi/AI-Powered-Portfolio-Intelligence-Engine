@@ -140,6 +140,10 @@ class ApiClient:
             self.get(f"/portfolios/{portfolio_id}/health"), schemas.HealthReport
         )
 
+    def performance(self, portfolio_id: str) -> schemas.PerformanceHistory:
+        body = self.get(f"/portfolios/{portfolio_id}/performance")
+        return parsed(body, schemas.PerformanceHistory)
+
     def risk(self, portfolio_id: str) -> schemas.RiskReport:
         return parsed(self.get(f"/portfolios/{portfolio_id}/risk"), schemas.RiskReport)
 

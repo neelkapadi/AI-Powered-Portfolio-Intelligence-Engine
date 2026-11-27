@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+from portfolio_intel.analytics.history import PORTFOLIO_LINE, trailing_returns
 from portfolio_intel.analytics.look_through import NON_STOCK_LINES
 from portfolio_intel.api import schemas
 from portfolio_intel.api.service import StoredPortfolio
@@ -81,6 +82,34 @@ def report_view(stored: StoredPortfolio) -> schemas.PortfolioReport:
             schemas.FundOverlap.model_validate(o) for o in analytics.fund_overlaps
         ],
         undisclosed_funds=analytics.undisclosed_funds,
+    )
+
+
+def performance_view(stored: StoredPortfolio) -> schemas.PerformanceHistory:
+    """Growth against the benchmarks and returns over recent periods."""
+    session = stored.session
+    performance = session.analytics.performance
+    history = performance.growth_history
+
+    # Lines first (the portfolio, then each benchmark), then holdings by value.
+    returns: list[schemas.TrailingReturns] = []
+    for line, by_period in trailing_returns(history).items():
+        kind = "portfolio" if line == PORTFOLIO_LINE else "benchmark"
+        returns.append(schemas.TrailingReturns(name=line, kind=kind, returns=by_period))
+    holding_ids = [h.identifier for h in performance.holdings]
+    for identifier, by_period in trailing_returns(session.prices[holding_ids]).items():
+        returns.append(
+            schemas.TrailingReturns(
+                name=session.display_name(identifier),
+                kind="holding",
+                returns=by_period,
+            )
+        )
+
+    return schemas.PerformanceHistory(
+        dates=list(history.index),
+        growth={str(line): history[line].tolist() for line in history.columns},
+        trailing_returns=returns,
     )
 
 

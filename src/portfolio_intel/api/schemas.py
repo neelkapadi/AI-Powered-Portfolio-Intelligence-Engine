@@ -96,6 +96,24 @@ class PortfolioReport(ApiModel):
     undisclosed_funds: list[str]
 
 
+class TrailingReturns(ApiModel):
+    name: str
+    kind: str = Field(description="portfolio, benchmark or holding")
+    returns: dict[str, float | None] = Field(
+        description="Change over each recent period; null when history is shorter"
+    )
+
+
+class PerformanceHistory(ApiModel):
+    dates: list[date] = Field(description="Trading days since the first purchase")
+    growth: dict[str, list[float]] = Field(
+        description="Value of one rupee invested on the first day, per line"
+    )
+    trailing_returns: list[TrailingReturns] = Field(
+        description="The portfolio, then the benchmarks, then each holding"
+    )
+
+
 class Criterion(ApiModel):
     name: str
     value: float

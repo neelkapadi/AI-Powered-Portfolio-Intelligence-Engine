@@ -35,6 +35,11 @@ Sidebar: choose **overlapping_funds**, then **Analyse sample**.
   27.2% of the money (21.4% direct, 5.8% through funds), and Financial
   Services 52.0%. The independent-bets list shows the holdings move as two
   groups.
+- **Performance:** on returns alone it looks fine: +153% since April 2019,
+  against +121% for the Nifty 50 and +148% for the Nifty 500, and +2.9% over
+  the last year when the Nifty 50 lost 0.3%. Switch the period to 1 year to
+  see every line restart at 0%. This is why the next tabs matter: good
+  returns hide the concentration.
 - **Health:** score 37 (At risk). Read the insights from the top: the single
   stock, the sector, "7 holdings behave like 2 independent bets", and two funds
   holding 71.4% of their assets in common.

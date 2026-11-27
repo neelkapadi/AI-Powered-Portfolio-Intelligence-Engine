@@ -11,6 +11,7 @@ from portfolio_intel.api.service import PortfolioNotFoundError, PortfolioService
 from portfolio_intel.api.views import (
     created,
     health_view,
+    performance_view,
     portfolio_name,
     report_view,
     risk_view,
@@ -98,6 +99,12 @@ def get_report(portfolio_id: str, service: Service) -> schemas.PortfolioReport:
 def delete_portfolio(portfolio_id: str, service: Service) -> None:
     """Forget a portfolio."""
     service.remove(portfolio_id)
+
+
+@router.get("/portfolios/{portfolio_id}/performance")
+def get_performance(portfolio_id: str, service: Service) -> schemas.PerformanceHistory:
+    """Growth against Nifty 50 and Nifty 500, and returns over recent periods."""
+    return performance_view(service.get(portfolio_id))
 
 
 @router.get("/portfolios/{portfolio_id}/health")
