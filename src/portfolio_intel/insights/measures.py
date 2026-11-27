@@ -6,8 +6,7 @@ insights always describe the portfolio with the same figures.
 
 from dataclasses import dataclass
 
-from portfolio_intel.analytics.concentration import UNCLASSIFIED_SECTOR
-from portfolio_intel.analytics.look_through import OTHER_ASSETS, OTHER_ASSETS_NAME
+from portfolio_intel.analytics.look_through import NON_STOCK_LINES, NOT_A_SECTOR
 from portfolio_intel.analytics.report import PortfolioAnalytics
 from portfolio_intel.simulation.stress import HISTORICAL_SCENARIOS, StressResult
 
@@ -68,12 +67,12 @@ def extract_measures(analytics: PortfolioAnalytics) -> HealthMeasures:
     performance = analytics.performance
     weights = performance.weights
 
-    # Foreign shares, bonds and cash are not a single stock or a sector.
-    stocks = [e for e in analytics.look_through if e.symbol != OTHER_ASSETS]
+    # Foreign shares, bonds, cash and undisclosed funds are not one stock or sector.
+    stocks = [e for e in analytics.look_through if e.symbol not in NON_STOCK_LINES]
     sectors = {
         sector: weight
         for sector, weight in analytics.sector_weights.items()
-        if sector not in {OTHER_ASSETS_NAME, UNCLASSIFIED_SECTOR}
+        if sector not in NOT_A_SECTOR
     }
     largest_sector = max(sectors, key=sectors.__getitem__) if sectors else None
 

@@ -249,20 +249,14 @@ def load_nav_history(paths: DataPaths, scheme_code: str) -> NavHistory:
     return parse_nav_history(nav_path.read_bytes(), scheme_code=scheme_code)
 
 
-def find_portfolio_data_problems(
+def find_stock_data_problems(
     lots: Sequence[Lot],
-    paths: DataPaths,
     *,
     price_table: pd.DataFrame,
     actions: Sequence[CorporateAction],
 ) -> list[str]:
-    """Describe every reason a portfolio cannot be analysed; empty means ready.
-
-    Checks that each stock has prices with no unexplained jumps after split and
-    bonus adjustment, and that each fund has a NAV history.
-    """
+    """Stocks without prices, or with jumps no split or bonus explains."""
     problems: list[str] = []
-
     symbols = sorted(
         {lot.identifier for lot in lots if lot.asset_type is AssetType.EQUITY}
     )
@@ -278,6 +272,22 @@ def find_portfolio_data_problems(
                     f"{jump.symbol}: unexplained {jump.change:+.0%} move on "
                     f"{jump.trade_date}"
                 )
+    return problems
+
+
+def find_portfolio_data_problems(
+    lots: Sequence[Lot],
+    paths: DataPaths,
+    *,
+    price_table: pd.DataFrame,
+    actions: Sequence[CorporateAction],
+) -> list[str]:
+    """Describe every reason a portfolio cannot be analysed; empty means ready.
+
+    Checks that each stock has prices with no unexplained jumps after split and
+    bonus adjustment, and that each fund has a NAV history.
+    """
+    problems = find_stock_data_problems(lots, price_table=price_table, actions=actions)
 
     scheme_codes = sorted(
         {lot.identifier for lot in lots if lot.asset_type is AssetType.MUTUAL_FUND}

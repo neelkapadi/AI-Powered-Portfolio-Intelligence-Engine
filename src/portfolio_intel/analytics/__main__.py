@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
-from portfolio_intel.analytics.look_through import OTHER_ASSETS, OTHER_ASSETS_NAME
+from portfolio_intel.analytics.look_through import NON_STOCK_LINES
 from portfolio_intel.analytics.portfolio_analysis import PortfolioPerformance
 from portfolio_intel.analytics.portfolio_files import (
     analyze_portfolio_file,
@@ -100,9 +100,7 @@ def format_hidden_risks(analytics: PortfolioAnalytics) -> list[str]:
 
     lines.append("  Largest true exposures (direct + through funds):")
     for exposure in analytics.look_through[:6]:
-        label = (
-            OTHER_ASSETS_NAME if exposure.symbol == OTHER_ASSETS else exposure.symbol
-        )
+        label = NON_STOCK_LINES.get(exposure.symbol, exposure.symbol)
         lines.append(
             f"    {label:<32} {exposure.total_weight:6.1%}  "
             f"(direct {exposure.direct_weight:5.1%}, "
