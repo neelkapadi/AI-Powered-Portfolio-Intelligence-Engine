@@ -1,14 +1,19 @@
 """Load the price histories the production HAR models are trained on.
 
-Stocks: split-adjusted closes of every stock in the sample portfolios.
-Funds: NAVs of every scheme whose history has been downloaded.
+Stocks: split-adjusted closes of every stock in the training portfolios.
+Funds: NAVs of every fund in the training portfolios. The set is fixed by the
+portfolio files, so NAVs downloaded later (for an uploaded portfolio) never
+change what the models learn.
 """
 
 from pathlib import Path
 
 import pandas as pd
 
-from portfolio_intel.forecasting.dataset import sample_stock_symbols
+from portfolio_intel.forecasting.dataset import (
+    sample_identifiers,
+    sample_stock_symbols,
+)
 from portfolio_intel.market_data.corporate_actions import CorporateAction
 from portfolio_intel.market_data.nav import to_nav_series
 from portfolio_intel.market_data.pipeline import DataPaths, load_nav_history
@@ -16,11 +21,7 @@ from portfolio_intel.market_data.price_history import (
     adjust_for_corporate_actions,
     to_close_rupees,
 )
-
-
-def downloaded_scheme_codes(paths: DataPaths) -> list[str]:
-    """AMFI codes of every fund whose NAV history is in ``raw/nav``."""
-    return sorted(path.stem for path in (paths.raw_dir / "nav").glob("*.json"))
+from portfolio_intel.portfolio import AssetType
 
 
 def load_training_prices(
@@ -38,7 +39,7 @@ def load_training_prices(
     fund_prices = pd.DataFrame(
         {
             code: to_nav_series(load_nav_history(paths, code))
-            for code in downloaded_scheme_codes(paths)
+            for code in sample_identifiers(portfolio_dir, AssetType.MUTUAL_FUND)
         }
     ).sort_index()
     return stock_prices, fund_prices

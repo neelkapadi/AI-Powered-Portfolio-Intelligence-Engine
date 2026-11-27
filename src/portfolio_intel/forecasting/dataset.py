@@ -128,11 +128,16 @@ def build_panel(
     return panel.dropna(subset=list(FEATURE_COLUMNS)).reset_index(drop=True)
 
 
-def sample_stock_symbols(portfolio_dir: Path) -> list[str]:
-    """Every NSE stock held directly in the sample portfolios."""
-    symbols: set[str] = set()
+def sample_identifiers(portfolio_dir: Path, asset_type: AssetType) -> list[str]:
+    """Every stock symbol or fund code of one type in the sample portfolios."""
+    identifiers: set[str] = set()
     for path in sorted(portfolio_dir.glob("*.csv")):
         for lot in load_portfolio(path, as_of=date.today()):
-            if lot.asset_type is AssetType.EQUITY:
-                symbols.add(lot.identifier)
-    return sorted(symbols)
+            if lot.asset_type is asset_type:
+                identifiers.add(lot.identifier)
+    return sorted(identifiers)
+
+
+def sample_stock_symbols(portfolio_dir: Path) -> list[str]:
+    """Every NSE stock held directly in the sample portfolios."""
+    return sample_identifiers(portfolio_dir, AssetType.EQUITY)

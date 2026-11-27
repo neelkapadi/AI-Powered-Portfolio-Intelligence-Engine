@@ -105,7 +105,8 @@ def template_summary(score: HealthScore, insights: list[Insight]) -> str:
     for insight in insights[:MAX_INSIGHTS_IN_TEMPLATE]:
         lines.append(f"- {insight.title}.")
     if insights:
-        lines.append(f"Possible direction: {insights[0].action}")
+        # A blank line ends the bullet list, so Markdown does not merge them.
+        lines.extend(["", f"Possible direction: {insights[0].action}"])
     return "\n".join(lines)
 
 

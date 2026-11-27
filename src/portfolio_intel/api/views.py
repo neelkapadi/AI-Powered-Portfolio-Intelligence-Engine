@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+from portfolio_intel.analytics.look_through import NON_STOCK_LINES
 from portfolio_intel.api import schemas
 from portfolio_intel.api.service import StoredPortfolio
 
@@ -65,7 +66,13 @@ def report_view(stored: StoredPortfolio) -> schemas.PortfolioReport:
             for h in performance.holdings
         ],
         look_through=[
-            schemas.Exposure.model_validate(e)
+            schemas.Exposure(
+                symbol=e.symbol,
+                name=NON_STOCK_LINES.get(e.symbol, e.symbol),
+                direct_weight=e.direct_weight,
+                via_funds_weight=e.via_funds_weight,
+                total_weight=e.total_weight,
+            )
             for e in analytics.look_through[:LOOK_THROUGH_LINES]
         ],
         sector_weights=analytics.sector_weights,

@@ -51,6 +51,7 @@ class Holding(ApiModel):
 
 class Exposure(ApiModel):
     symbol: str
+    name: str = Field(description="The symbol, or a description for non-stock lines")
     direct_weight: float
     via_funds_weight: float
     total_weight: float
