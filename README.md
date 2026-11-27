@@ -1,15 +1,119 @@
 # AI-Powered Portfolio Intelligence Engine
 
-Proof of concept for analysing Indian stock and mutual fund portfolios: portfolio
-health, hidden risks, benchmark comparison, volatility forecasting and explainable
-insights. Built as a candidate POC for possible integration into Arihant Plus.
+Analyses Indian stock and mutual fund portfolios from official NSE and AMFI
+data: how healthy a portfolio is, which risks are hidden in it, how it would
+behave next month and in past crises, how the same holdings could be weighted
+more safely, and an assistant that explains it all in plain English. Built as
+a proof of concept for possible integration into Arihant Plus.
 
 > **Disclaimer:** This project produces analytics for education and decision
 > support. It is not investment advice.
 
+## At a glance
+
+For each portfolio it answers:
+
+| Question | How | Example (sample portfolio `overlapping_funds`) |
+| --- | --- | --- |
+| How healthy is it? | Explainable 0-100 score from 14 criteria | 37 out of 100, "At risk" |
+| What is hidden in it? | Look-through of funds, sector weights, holdings that move together | ICICIBANK is 27.2% of the money after looking through funds; 7 holdings behave like 2 bets |
+| How bad could next month be? | HAR volatility forecast and filtered historical simulation | About 7.5% (Rs 69,500) in a bad month (1 in 20) |
+| How would it fare in a crisis? | Today's holdings replayed through past episodes | Worst replay: the COVID crash |
+| What could be done? | Risk-based reweighting of the same holdings, what-ifs | Reweighting barely helps (18.1% to 17.3% volatility): its holdings are one bet |
+| Can I just ask? | Tool-calling assistant that may only state computed figures | "How much of my money is really in ICICI Bank?" |
+
+Each model was chosen by out-of-sample evidence and checked against what
+followed: none of six alternatives, including gradient boosting and a neural
+network, beat the simple HAR volatility model significantly, so the explainable
+HAR is used; the 95% VaR was breached in 6.2% of months (Kupiec p = 0.36);
+risk-based reweighting lowered realized volatility by 8-12% from 2022 to 2026.
+
+A walkthrough for reviewers is in [docs/demo.md](docs/demo.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph sources [Official data]
+        NSE[NSE bhavcopy, indices,<br/>Nifty 500 list, corporate actions]
+        AMFI[AMFI NAVs via mfapi.in]
+        AMC[Fund houses' monthly<br/>portfolio disclosures]
+    end
+    NSE --> DATA[market_data<br/>download, parse, adjust]
+    AMFI --> DATA
+    AMC --> DATA
+    DATA --> ANALYTICS[analytics<br/>valuation, returns, risk,<br/>look-through, benchmarks]
+    DATA --> FORECAST[forecasting<br/>HAR volatility]
+    FORECAST --> SIM[simulation<br/>VaR, stress tests]
+    FORECAST --> OPT[optimization<br/>risk-based reweighting]
+    ANALYTICS --> INSIGHTS[insights<br/>health score, insights]
+    SIM --> INSIGHTS
+    OPT --> INSIGHTS
+    INSIGHTS --> CHAT[chat<br/>tool-calling agent]
+    LLM[(Groq language model,<br/>optional)] -.-> INSIGHTS
+    LLM -.-> CHAT
+    INSIGHTS --> API[api<br/>FastAPI]
+    CHAT --> API
+    API --> DASHBOARD[dashboard<br/>Streamlit]
+    API --> APP[Arihant Plus app]
+```
+
+Every number shown to a user is computed by Python code from the official
+data. The language model only rewords computed facts, and any answer that
+states a number not in those facts is rejected.
+
+## Quick start
+
+Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 and
+the locked dependencies). Market data is not committed, so build it first;
+the first download takes about an hour and can be resumed.
+
+```bash
+uv sync
+uv run python -m portfolio_intel.market_data download
+uv run python -m portfolio_intel.market_data build
+uv run python -m portfolio_intel.market_data check
+```
+
+Then start the API and the dashboard in two terminals and open
+http://localhost:8501:
+
+```bash
+uv run python -m portfolio_intel.api
+uv run streamlit run src/portfolio_intel/dashboard/app.py
+```
+
+Or, with Docker (after building the data as above, since `./data` is mounted):
+
+```bash
+docker compose up --build
+```
+
+Chat and model-written summaries need a free Groq key in `GROQ_API_KEY`;
+everything else works without it.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `src/portfolio_intel/market_data` | Download and parse NSE and AMFI files; corporate-action adjustment |
+| `src/portfolio_intel/analysis` | Return statistics, stationarity tests, correlation clustering |
+| `src/portfolio_intel/analytics` | Valuation, performance, benchmarks, risk, concentration, look-through |
+| `src/portfolio_intel/forecasting` | Volatility features, baselines, machine learning, HAR in production |
+| `src/portfolio_intel/simulation` | Filtered historical simulation, VaR backtest, stress tests |
+| `src/portfolio_intel/optimization` | Covariance shrinkage, limits, four allocation methods, walk-forward check |
+| `src/portfolio_intel/insights` | Health score, insight rules, grounded summaries, Groq client |
+| `src/portfolio_intel/chat` | Tools, agent loop with guard rails, live evaluation |
+| `src/portfolio_intel/api` | FastAPI service |
+| `src/portfolio_intel/dashboard` | Streamlit dashboard |
+| `notebooks/` | One notebook per analysis part, committed with outputs |
+| `sample_portfolios/` | Five synthetic portfolios |
+| `data/reference/` | Hand-downloaded reference files and how they were obtained |
+| `tests/` | Offline tests; `-m integration` runs live checks |
+
 ## Status
 
-Work is delivered in parts, one pull request per part.
+Work was delivered in parts, one pull request per part.
 
 | Part | Scope | Status |
 | ---- | ----- | ------ |
@@ -23,11 +127,11 @@ Work is delivered in parts, one pull request per part.
 | 4c | Portfolio-level volatility forecast in the report | Done |
 | 5 | Risk simulation, VaR backtest and stress tests ([notebook](notebooks/04_risk_simulation.ipynb)) | Done |
 | 6 | Risk-based portfolio optimization ([notebook](notebooks/05_portfolio_optimization.ipynb)) | Done |
-| 7 | Health score and insights ([notebook](notebooks/06_health_score.ipynb)) | In review |
-| 8 | Conversational agent | Planned |
+| 7 | Health score and insights ([notebook](notebooks/06_health_score.ipynb)) | Done |
+| 8 | Conversational agent | In review |
 | 9a | Web API | In review |
 | 9b | Dashboard | In review |
-| 9c | Docker, final documentation and demo | Planned |
+| 9c | Docker, final documentation and demo | In review |
 
 ## Data sources
 
@@ -51,7 +155,7 @@ price is the real adjusted close or NAV on the purchase date.
 
 | Portfolio | What it is designed to show |
 | --------- | --------------------------- |
-| `concentrated_it` | About 60% in IT services stocks |
+| `concentrated_it` | Mostly IT services stocks (81% of the portfolio) |
 | `overlapping_funds` | Large-cap funds and direct stocks holding the same companies |
 | `high_beta_smallcap` | Volatile mid and small caps plus small-cap funds |
 | `balanced` | A diversified control case |
@@ -323,7 +427,9 @@ http://127.0.0.1:8000), exactly as an app such as Arihant Plus would, and
 parses every response into the API's own schemas, so a mismatch fails loudly
 instead of showing wrong numbers.
 
-## Known data limitations
+## Known limitations
+
+Data:
 
 - **Dividends are not added back.** Stock prices are adjusted for splits and
   bonus issues only, and the Nifty indices used as benchmarks are price indices,
@@ -336,6 +442,21 @@ instead of showing wrong numbers.
 - **Weekend special sessions are skipped.** Only Monday to Friday files are
   requested.
 - **Industry labels are today's**, not historical.
+
+- **Fund holdings are October 2026 disclosures** for every date, including
+  historical backtests; funds without a disclosure on file are not looked
+  through (and are flagged).
+
+Models and delivery:
+
+- **Sample portfolios carry hindsight.** They were built in 2026 from stocks
+  that exist today; comparisons between methods are fair, absolute returns are
+  not.
+- **No taxes or trading costs** in reallocation suggestions.
+- **The language model only rewords.** Its numbers are checked, but a wrong
+  word with a right number cannot be caught automatically (see the Part 8
+  evaluation).
+- **No authentication** in the API or dashboard: local use only.
 
 ## Development
 
@@ -350,6 +471,8 @@ uv run pyright
 uv run pytest                  # offline tests
 uv run pytest -m integration   # live checks against NSE, mfapi.in and AMFI
 ```
+
+CI runs the same checks and also builds the Docker image and smoke-tests it.
 
 Engineering standards, including the project-specific exceptions, are in
 [AGENTS.md](AGENTS.md).
