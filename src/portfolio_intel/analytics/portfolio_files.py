@@ -11,7 +11,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from portfolio_intel.analytics.portfolio_analysis import build_market_data
+from portfolio_intel.analytics.portfolio_analysis import (
+    PortfolioMarketData,
+    build_market_data,
+)
 from portfolio_intel.analytics.report import PortfolioAnalytics, analyze_portfolio
 from portfolio_intel.analytics.risk import DEFAULT_RISK_FREE_RATE
 from portfolio_intel.forecasting.portfolio_forecast import (
@@ -29,7 +32,7 @@ from portfolio_intel.market_data.pipeline import (
     load_reference_corporate_actions,
     read_cached_table,
 )
-from portfolio_intel.portfolio import AssetType, load_portfolio
+from portfolio_intel.portfolio import AssetType, Lot, load_portfolio
 
 
 @dataclass(frozen=True)
@@ -75,14 +78,10 @@ def load_analysis_inputs(
     )
 
 
-def analyze_portfolio_file(
-    portfolio_path: Path,
-    inputs: AnalysisInputs,
-    *,
-    as_of: date,
-    risk_free_rate: float = DEFAULT_RISK_FREE_RATE,
-) -> PortfolioAnalytics:
-    """The full analytics report for one portfolio CSV file."""
+def load_portfolio_market_data(
+    portfolio_path: Path, inputs: AnalysisInputs, *, as_of: date
+) -> tuple[list[Lot], PortfolioMarketData]:
+    """The lots in one portfolio CSV file and the market data they need."""
     lots = load_portfolio(portfolio_path, as_of=as_of)
     nav_histories = {
         lot.identifier: load_nav_history(inputs.paths, lot.identifier)
@@ -97,6 +96,18 @@ def analyze_portfolio_file(
         nav_histories=nav_histories,
         as_of=as_of,
     )
+    return lots, market_data
+
+
+def analyze_portfolio_file(
+    portfolio_path: Path,
+    inputs: AnalysisInputs,
+    *,
+    as_of: date,
+    risk_free_rate: float = DEFAULT_RISK_FREE_RATE,
+) -> PortfolioAnalytics:
+    """The full analytics report for one portfolio CSV file."""
+    lots, market_data = load_portfolio_market_data(portfolio_path, inputs, as_of=as_of)
     return analyze_portfolio(
         lots,
         market_data,

@@ -9,6 +9,7 @@ from portfolio_intel.insights.language_model import (
     GROQ_CHAT_URL,
     GroqClient,
     LanguageModelError,
+    ToolCall,
     groq_client_from_environment,
 )
 
@@ -84,14 +85,14 @@ def test_authorization_failure_is_not_retried_and_hides_the_key() -> None:
     assert TEST_KEY not in str(raised.value)
 
 
-def test_persistent_server_errors_give_up_after_three_attempts() -> None:
-    session = FakeSession([FakeResponse(503)] * 3)
+def test_persistent_server_errors_give_up_after_five_attempts() -> None:
+    session = FakeSession([FakeResponse(503)] * 5)
     waits: list[float] = []
 
-    with pytest.raises(LanguageModelError, match="after 3 attempts"):
+    with pytest.raises(LanguageModelError, match="after 5 attempts"):
         make_client(session, waits).complete(system="rules", user="facts")
 
-    assert waits == [2.0, 4.0]
+    assert waits == [2.0, 4.0, 8.0, 16.0]
 
 
 def test_connection_error_is_retried() -> None:
@@ -124,3 +125,41 @@ def test_model_can_be_changed_from_the_environment() -> None:
     assert client is not None
     assert client.model == "llama-3.3-70b-versatile"
     assert TEST_KEY not in repr(client)
+
+
+def test_chat_returns_tool_calls_and_token_usage() -> None:
+    body = {
+        "choices": [
+            {
+                "message": {
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": "call-7",
+                            "type": "function",
+                            "function": {"name": "get_risk", "arguments": "{}"},
+                        }
+                    ],
+                }
+            }
+        ],
+        "usage": {"total_tokens": 1234},
+    }
+    session = FakeSession([FakeResponse(200, body)])
+
+    reply = make_client(session, []).chat([{"role": "user", "content": "q"}], [])
+
+    assert reply.content == ""
+    assert reply.tool_calls == (ToolCall("call-7", "get_risk", "{}"),)
+    assert reply.total_tokens == 1234
+    assert session.requests[0]["json"]["tools"] == []  # pyright: ignore[reportIndexIssue, reportUnknownMemberType]
+
+
+def test_malformed_tool_call_raises() -> None:
+    body: dict[str, object] = {
+        "choices": [{"message": {"tool_calls": [{"id": "x", "function": {}}]}}]
+    }
+    session = FakeSession([FakeResponse(200, body)])
+
+    with pytest.raises(LanguageModelError, match="malformed tool call"):
+        make_client(session, []).chat([{"role": "user", "content": "q"}], [])
