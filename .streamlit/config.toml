@@ -1,0 +1,6 @@
+[server]
+# The API accepts portfolio files up to 100 KB; 1 MB is the smallest Streamlit limit.
+maxUploadSize = 1
+
+[browser]
+gatherUsageStats = false

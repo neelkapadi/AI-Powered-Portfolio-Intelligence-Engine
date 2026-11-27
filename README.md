@@ -26,7 +26,7 @@ Work is delivered in parts, one pull request per part.
 | 7 | Health score and insights ([notebook](notebooks/06_health_score.ipynb)) | In review |
 | 8 | Conversational agent | Planned |
 | 9a | Web API | In review |
-| 9b | Dashboard | Planned |
+| 9b | Dashboard | In review |
 | 9c | Docker, final documentation and demo | Planned |
 
 ## Data sources
@@ -303,6 +303,25 @@ http://127.0.0.1:8000, with interactive documentation at `/docs`.
   50); later requests take milliseconds.
 - **Local use only.** There is no authentication. Before serving beyond one
   machine it needs authentication, per-user access control and rate limits.
+
+## Dashboard
+
+With the API running, start the dashboard in a second terminal:
+
+```
+uv run streamlit run src/portfolio_intel/dashboard/app.py
+```
+
+It opens at http://localhost:8501. Choose a sample portfolio or upload a CSV
+in the sidebar; tabs show the overview (value, returns, holdings with their
+share of money and of risk, true exposure and sectors after looking through
+funds), health score and insights, risk and stress tests, the reallocation
+comparison, a what-if and chat.
+
+The dashboard talks only to the API (`PORTFOLIO_API_URL`, default
+http://127.0.0.1:8000), exactly as an app such as Arihant Plus would, and
+parses every response into the API's own schemas, so a mismatch fails loudly
+instead of showing wrong numbers.
 
 ## Known data limitations
 
