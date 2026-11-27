@@ -25,3 +25,22 @@ jobs:
         run: uv run pyright
       - name: Test
         run: uv run pytest
+
+  image:
+    # Docker is not available on the development machine, so the image is
+    # verified here: it must build, import the app, run as non-root, and the
+    # compose file must be valid. Running it needs the local market data.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate compose file
+        run: docker compose config --quiet
+      - name: Build image
+        run: docker build --tag portfolio-intel .
+      - name: Smoke test
+        run: |
+          docker run --rm portfolio-intel python -c "import portfolio_intel.api.app, portfolio_intel.dashboard.client"
+          docker run --rm portfolio-intel python -m portfolio_intel.api --help
+          docker run --rm portfolio-intel streamlit version
+          test "$(docker run --rm portfolio-intel id -u)" = "1000"
