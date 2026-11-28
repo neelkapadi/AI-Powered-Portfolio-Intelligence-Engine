@@ -129,10 +129,10 @@ Work was delivered in parts, one pull request per part.
 | 5 | Risk simulation, VaR backtest and stress tests ([notebook](notebooks/04_risk_simulation.ipynb)) | Done |
 | 6 | Risk-based portfolio optimization ([notebook](notebooks/05_portfolio_optimization.ipynb)) | Done |
 | 7 | Health score and insights ([notebook](notebooks/06_health_score.ipynb)) | Done |
-| 8 | Chat agent ([notebook](notebooks/07_chat_agent.ipynb)) | In review |
-| 9a | Web API | In review |
-| 9b | Dashboard | In review |
-| 9c | Docker, final documentation and demo | In review |
+| 8 | Chat agent ([notebook](notebooks/07_chat_agent.ipynb)) | Done |
+| 9a | Web API | Done |
+| 9b | Dashboard | Done |
+| 9c | Docker, final documentation and demo | Done |
 
 ## Data sources
 
