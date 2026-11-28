@@ -15,7 +15,7 @@ For each portfolio it answers:
 
 | Question | How | Example (sample portfolio `overlapping_funds`) |
 | --- | --- | --- |
-| How has it done against the market? | Time-weighted growth since the first purchase beside Nifty 50 and Nifty 500; beta, alpha, capture ratios; returns over a week, month, 3 months, year and 3 years per holding | Sample `balanced`: +224% since May 2019, against +123% for the Nifty 50 |
+| How has it done against the market? | Time-weighted growth since the first purchase beside Nifty 50 and Nifty 500; beta, alpha, capture ratios; returns over a week, month, 3 months, year and 3 years per holding | +153% since April 2019, against +121% for the Nifty 50 and +148% for the Nifty 500 |
 | How healthy is it? | Explainable 0-100 score from 14 criteria | 37 out of 100, "At risk" |
 | What is hidden in it? | Look-through of funds, sector weights, holdings that move together | ICICIBANK is 27.2% of the money after looking through funds; 7 holdings behave like 2 bets |
 | How bad could next month be? | HAR volatility forecast and filtered historical simulation | About 7.5% (Rs 69,500) in a bad month (1 in 20) |
